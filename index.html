@@ -1,26 +1,83 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><title>Tory Ave • Coquitlam</title>
-<link rel="stylesheet" href="style.css"></head>
-<body>
-<canvas id="view"></canvas>
-<div id="shade"></div>
-<header><div id="brand"><svg viewBox="0 0 40 40" width="40" height="40" fill="#ff673d"><circle cx="20" cy="20" r="19"/><path d="M6 7Q15 25 35 31M7 34L33 6M2 21Q19 22 21 39M20 1Q20 19 39 19" fill="none" stroke="#331f1d" stroke-width="2"/></svg><div>Tory Ave<small>COQUITLAM, BC</small></div></div>
-<nav><button id="walk" class="on">Walk</button><button id="fly">Fly</button><button id="inside">Inside</button></nav>
-<button id="help" title="Controls and credits">?</button></header>
-<div id="aim"></div>
-<div id="toast"></div>
-<div id="meter"><div></div><i></i></div>
-<div id="stick"><i></i></div>
-<footer><div id="score"><small>DRIVEWAY HOOPS</small><strong>0 <span>/ 5</span></strong><div id="stats">Best streak 0</div></div>
-<div id="keys"><b>WASD</b> Move &nbsp; <b>Drag</b> Look &nbsp; <b>Shift</b> Run</div>
-<button id="action">Play hoops <b>E</b></button></footer>
-<div id="height"><button id="up">↑</button><button id="down">↓</button></div>
-<dialog><button id="close">×</button><h2>Tory Ave</h2>
-<p>Walk with WASD or the left thumbstick. Drag the view or use the arrow keys to look around. Hold Shift to run.</p>
-<p>Choose <strong>Play hoops</strong> for five shots. Hold Space or the shot button, then release in the green zone. You can move between shots. Aim is automatic.</p>
-<p>Walk up the front steps and press E to enter, or choose Inside. Play the piano with keys 1–8. In Fly mode, use Space and C to change height.</p>
-<p>R returns to the street. H hides the controls. Press ? for help.</p>
-<small>Contains information licensed under the <a href="https://www.coquitlam.ca/894/Open-Government-Licence" target="_blank">Open Government Licence – Coquitlam</a>. Materials and sky by Poly Haven. Approximate reconstruction.</small>
-</dialog>
-<div id="loading">Loading Tory Ave…</div>
-<script type="module" src="game.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <title>Tory Ave • Coquitlam</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="shade"></div>
+    <header>
+      <div id="brand">
+        <svg viewBox="0 0 40 40" width="40" height="40" fill="#ff673d">
+          <circle cx="20" cy="20" r="19" />
+          <path
+            d="M6 7Q15 25 35 31M7 34L33 6M2 21Q19 22 21 39M20 1Q20 19 39 19"
+            fill="none"
+            stroke="#331f1d"
+            stroke-width="2"
+          />
+        </svg>
+        <div>Tory Ave<small>COQUITLAM, BC</small></div>
+      </div>
+      <nav>
+        <button id="walk" class="on">Walk</button><button id="fly">Fly</button
+        ><button id="inside">Inside</button>
+      </nav>
+      <button id="help" title="Controls and credits">?</button>
+    </header>
+    <div id="aim"></div>
+    <div id="toast"></div>
+    <div id="meter">
+      <div></div>
+      <i></i>
+    </div>
+    <div id="stick"><i></i></div>
+    <footer>
+      <div id="score">
+        <small>DRIVEWAY HOOPS</small><strong>0 <span>/ 5</span></strong>
+        <div id="stats">Best streak 0</div>
+      </div>
+      <div id="keys">
+        <b>WASD</b> Move &nbsp; <b>Drag</b> Look &nbsp; <b>Shift</b> Run
+      </div>
+      <button id="action">Play hoops <b>E</b></button>
+    </footer>
+    <div id="height">
+      <button id="up">↑</button><button id="down">↓</button>
+    </div>
+    <dialog>
+      <button id="close">×</button>
+      <h2>Tory Ave</h2>
+      <p>
+        Walk with WASD or the left thumbstick. Drag the view or use the arrow
+        keys to look around. Hold Shift to run.
+      </p>
+      <p>
+        Choose <strong>Play hoops</strong> for five shots. Hold Space or the
+        shot button, then release in the green zone. You can move between shots.
+        Aim is automatic.
+      </p>
+      <p>
+        Walk up the front steps and press E to enter, or choose Inside. Play the
+        piano with keys 1–8. In Fly mode, use Space and C to change height.
+      </p>
+      <p>R returns to the street. H hides the controls. Press ? for help.</p>
+      <small
+        >Contains information licensed under the
+        <a
+          href="https://www.coquitlam.ca/894/Open-Government-Licence"
+          target="_blank"
+          >Open Government Licence – Coquitlam</a
+        >. Materials and sky by Poly Haven. Approximate reconstruction.</small
+      >
+    </dialog>
+    <div id="loading">Loading Tory Ave…</div>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>
