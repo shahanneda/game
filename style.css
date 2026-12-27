@@ -317,3 +317,127 @@ h2 {
 #action {
   margin-left: auto;
 }
+#sky {
+  margin-right: 5px;
+}
+#score {
+  display: none;
+}
+#brand svg {
+  filter: drop-shadow(0 2px 3px #0005);
+}
+#brand {
+  letter-spacing: -0.04em;
+}
+#brand small {
+  letter-spacing: 0.19em;
+  font-size: 9px;
+}
+#loading {
+  background: radial-gradient(ellipse at 45% 0%, #354a54, #121d23 80%);
+  text-align: center;
+}
+#loading h1 {
+  font-weight: 700;
+  font-size: 60px;
+  margin: 7px 0 24px;
+  letter-spacing: -3px;
+}
+#track {
+  width: 230px;
+  background: #ffffff30;
+  overflow: hidden;
+  border-radius: 4px;
+}
+#bar {
+  transform-origin: left;
+  transform: scaleX(0.02);
+  background: #fff;
+  height: 3px;
+  transition: transform 0.24s;
+}
+#sky svg {
+  margin-left: 6px;
+}
+#sky {
+  padding: 14px 17px;
+}
+#action {
+  background: #fff;
+  color: #171d1d;
+  box-shadow: 0 3px 15px #0002;
+}
+#action:hover {
+  background: #eee9dd;
+}
+#keys {
+  background: #11191e82;
+}
+#aim {
+  opacity: 0.52;
+  width: 4px;
+  height: 4px;
+}
+#shade {
+  background: linear-gradient(
+    #111d2c8a,
+    transparent 24%,
+    transparent 76%,
+    #0b121c80
+  );
+}
+@media (max-width: 360px) {
+  #sky {
+    padding: 12px 8px;
+  }
+  #brand svg {
+    display: none;
+  }
+}
+.options {
+  position: relative;
+}
+#weather {
+  position: absolute;
+  right: 50px;
+  top: calc(100% + 9px);
+  padding: 5px;
+  border: 1px solid #ffffff26;
+  border-radius: 17px;
+  background: #111820de;
+  backdrop-filter: blur(18px);
+  pointer-events: auto;
+  box-shadow: 0 7px 28px #0003;
+}
+#weather button {
+  display: block;
+  padding: 11px 14px;
+  width: 145px;
+  text-align: left;
+  border-radius: 12px;
+  background: transparent;
+}
+#weather button:hover {
+  background: #ffffff1a;
+}
+#weather [aria-pressed='true']::after {
+  content: '✓';
+  float: right;
+}
+#sky[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+header {
+  z-index: 1;
+}
+#loading {
+  z-index: 3;
+}
+@media (max-width: 580px) {
+  #weather {
+    right: 0;
+  }
+  #sky {
+    margin-right: 0;
+  }
+}

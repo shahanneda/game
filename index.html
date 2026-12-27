@@ -7,20 +7,24 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
     />
     <title>Tory Ave • Coquitlam</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=2" />
   </head>
   <body>
     <canvas id="view"></canvas>
     <div id="shade"></div>
     <header>
       <div id="brand">
-        <svg viewBox="0 0 40 40" width="40" height="40" fill="#ff673d">
-          <circle cx="20" cy="20" r="19" />
+        <svg
+          width="38"
+          height="38"
+          viewBox="0 0 40 40"
+          fill="none"
+          stroke="currentColor"
+          stroke-linejoin="round"
+          stroke-width="2.2"
+        >
           <path
-            d="M6 7Q15 25 35 31M7 34L33 6M2 21Q19 22 21 39M20 1Q20 19 39 19"
-            fill="none"
-            stroke="#331f1d"
-            stroke-width="2"
+            d="M1 27 13 8l6 10 6-14 14 23M6 29l11-6 6 2 9-6M5 34h30M13 38h14"
           />
         </svg>
         <div>Tory Ave<small>COQUITLAM, BC</small></div>
@@ -29,7 +33,32 @@
         <button id="walk" class="on">Walk</button><button id="fly">Fly</button
         ><button id="inside">Inside</button>
       </nav>
-      <button id="help" title="Controls and credits">?</button>
+      <div class="options">
+        <button
+          id="sky"
+          aria-expanded="false"
+          aria-controls="weather"
+          title="Change weather and lighting"
+        >
+          <span>Rain</span>
+          <svg
+            width="13"
+            height="9"
+            viewBox="0 0 13 9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="m1 2 5.5 5 5.5-5" />
+          </svg>
+        </button>
+        <div id="weather" hidden>
+          <button data-weather="1">Daylight</button
+          ><button data-weather="0">Sunset</button
+          ><button data-weather="2" aria-pressed="true">Rain</button>
+        </div>
+        <button id="help" title="Controls and credits">?</button>
+      </div>
     </header>
     <div id="aim"></div>
     <div id="toast"></div>
@@ -67,17 +96,28 @@
         Walk up the front steps and press E to enter, or choose Inside. Play the
         piano with keys 1–8. In Fly mode, use Space and C to change height.
       </p>
-      <p>R returns to the street. H hides the controls. Press ? for help.</p>
+      <p>
+        Switch between rain, sunset and daylight using the weather control. R
+        returns to the street. H hides the controls. Press P to save a photo.
+        Press ? for help.
+      </p>
       <small
         >Contains information licensed under the
         <a
           href="https://www.coquitlam.ca/894/Open-Government-Licence"
           target="_blank"
           >Open Government Licence – Coquitlam</a
-        >. Materials and sky by Poly Haven. Approximate reconstruction.</small
+        >. Models, materials and sky by Poly Haven. Approximate
+        reconstruction.</small
       >
     </dialog>
-    <div id="loading">Loading Tory Ave…</div>
-    <script type="module" src="game.js"></script>
+    <div id="loading">
+      <div>
+        <small>COQUITLAM, BC</small>
+        <h1>Tory Ave</h1>
+        <div id="track"><div id="bar"></div></div>
+      </div>
+    </div>
+    <script type="module" src="game.js?v=2"></script>
   </body>
 </html>

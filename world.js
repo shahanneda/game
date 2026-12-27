@@ -1,3 +1,6 @@
+import { GLTFLoader } from './loader.min.js'
+import { rainSystem } from './rain.js'
+import { landscape } from './garden.js'
 import * as T from './three.module.min.js'
 import { mergeGeometries } from './BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js'
@@ -23,7 +26,20 @@ function mat(color, map = null, extra = {}) {
   return new T.MeshStandardMaterial({ color, map, roughness: 0.83, ...extra })
 }
 function tex(name, color = 0xffffff, size = 3) {
-  const m = mat(color, texture(name + '.jpg'))
+  const m = mat(
+    color,
+    texture(
+      name +
+        (['leather_white', 'stacked_stone_wall'].includes(name)
+          ? '.webp'
+          : '.jpg'),
+    ),
+  )
+  if (!['gravel_stones', 'bark_brown_01'].includes(name)) {
+    m.normalMap = texture(name + '_n.webp')
+    m.normalMap.colorSpace = T.NoColorSpace
+    m.normalScale.setScalar(name.includes('asphalt') ? 0.69 : 0.46)
+  }
   m.size = size
   return m
 }
@@ -31,19 +47,74 @@ const cream = 0xeee9dc,
   trim = 0xb39d8b,
   black = 0x242329,
   white = 0xf7f7f3
+
+function sheet(url, boundary = 0.5) {
+  const tiles = Array.from({ length: 4 }, () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 768
+    const t = new T.CanvasTexture(canvas)
+    t.colorSpace = T.SRGBColorSpace
+    t.wrapS = t.wrapT = T.RepeatWrapping
+    t.anisotropy = 8
+    return t
+  })
+  new T.ImageLoader().load(url, (image) => {
+    tiles.forEach((t, i) => {
+      const w = image.width / 2,
+        h = image.height / 2
+      t.image
+        .getContext('2d')
+        .drawImage(
+          image,
+          (i % 2) * w + 4,
+          (i >= 2 ? image.height * boundary : 0) + 5,
+          w - 8,
+          image.height * (i >= 2 ? 1 - boundary : boundary) - 10,
+          0,
+          0,
+          768,
+          768,
+        )
+      t.needsUpdate = true
+    })
+  })
+  return tiles
+}
+const tiles = sheet('assets/facade.webp')
+const [rug, hearth, carving, panel] = sheet('assets/details.webp', 0.481)
+const garageSurface = mat(0xfdf4eb, panel, { bumpMap: panel, bumpScale: 0.04 })
+const wallMaterials = new Map()
+function clapboard(color) {
+  if (!wallMaterials.has(color)) {
+    const m = mat(color, tiles[3])
+    m.size = 2.45
+    m.bumpMap = tiles[3]
+    m.bumpScale = 0.039
+    wallMaterials.set(color, m)
+  }
+  return wallMaterials.get(color)
+}
 const road = tex('asphalt_04', 0xd7d9da, 5),
-  drive = tex('asphalt_02', 0x898684, 4),
+  drive = tex('asphalt_02', 0xd6d2c9, 4),
   concrete = tex('brushed_concrete', 0xf3eee4),
-  grass = tex('grass_ground', 0xddffaf),
+  grass = tex('grass_ground', 0xc5ea98),
   stone = tex('gravel_stones'),
-  roof = tex('asphalt_02', 0x89888e),
+  roof = mat(0xb9b5ad, tiles[2], { bumpMap: tiles[2], bumpScale: 0.12 }),
   wood = tex('wood_floor'),
   bark = tex('bark_brown_01')
-const glass = mat(0x16191c, null, { metalness: 0.38, roughness: 0.22 })
-const pane = mat(0x60707a, null, {
-  metalness: 0.88,
-  roughness: 0.1,
-  envMapIntensity: 0.92,
+const glass = mat(0x222322, null, { metalness: 0.28, roughness: 0.29 })
+roof.size = 2.85
+const pane = mat(0xe2e3ea, tiles[0], {
+  metalness: 0.24,
+  roughness: 0.12,
+  envMapIntensity: 0.62,
+})
+const litPane = mat(0xe3d5bf, tiles[1], {
+  metalness: 0.16,
+  roughness: 0.16,
+  emissive: 0xffbb79,
+  emissiveMap: tiles[1],
+  emissiveIntensity: 0.7,
 })
 export function reflections(renderer) {
   const probe = new T.WebGLCubeRenderTarget(256, {
@@ -56,6 +127,8 @@ export function reflections(renderer) {
   cube.update(renderer, scene)
   pane.envMap = probe.texture
   pane.needsUpdate = true
+  litPane.envMap = probe.texture
+  litPane.needsUpdate = true
 }
 const c = document.createElement('canvas')
 c.width = c.height = 128
@@ -80,17 +153,45 @@ function contact(x, z, w, d, y = null) {
 
 scene.background = new T.Color(0xbadaf5)
 scene.fog = new T.FogExp2(0xcadbea, 0.007)
-new HDRLoader().load('assets/kloofendal_48d_partly_cloudy_puresky.hdr', (t) => {
-  t.mapping = T.EquirectangularReflectionMapping
-  scene.background = scene.environment = room.environment = t
-  scene.backgroundIntensity = 0.68
-  scene.environmentIntensity = 0.38
-  room.environmentIntensity = 0.34
-})
-let sun = new T.DirectionalLight(0xffe2b8, 2.65)
-sun.position.set(-28, 34, 20)
+let skies = [],
+  golden = true
+function setSky() {
+  const t = skies[+golden] || skies[0] || skies[1]
+  if (!t) return
+  scene.environment = scene.background = t
+  room.environment = skies[0] || t
+  scene.backgroundIntensity = golden ? 0.84 : 0.88
+  scene.environmentIntensity = golden ? 0.34 : 0.39
+  room.environmentIntensity = 0.16
+  scene.backgroundRotation.y = scene.environmentRotation.y = golden ? 1.9 : 0.7
+}
+;['kloofendal_48d_partly_cloudy_puresky', 'evening_road_01_puresky'].forEach(
+  (name, i) =>
+    new HDRLoader().load('assets/' + name + '.hdr', (t) => {
+      t.mapping = T.EquirectangularReflectionMapping
+      skies[i] = t
+      setSky()
+    }),
+)
+const skyLight = new T.HemisphereLight()
+let sun = new T.DirectionalLight()
+export function daylight(isGolden) {
+  golden = isGolden
+  setSky()
+  sun.color.set(golden ? 0xffbf83 : 0xfff0d8)
+  sun.intensity = golden ? 3.65 : 3.8
+  sun.position.set(...(golden ? [-33, 19, 21] : [-22, 41, 28]))
+  skyLight.color.set(golden ? 0xb3cfff : 0xcbdfff)
+  skyLight.groundColor.set(golden ? 0xd8b199 : 0xbdb19b)
+  skyLight.intensity = golden ? 0.68 : 0.83
+  scene.fog.color.set(golden ? 0xffdcaf : 0xcadbea)
+  scene.fog.density = golden ? 0.0083 : 0.006
+  litPane.emissiveIntensity = golden ? 1.5 : 0.1
+}
+daylight(true)
 sun.castShadow = true
-sun.shadow.mapSize.set(4096, 4096)
+const shadowSize = innerWidth < 800 ? 2048 : 4096
+sun.shadow.mapSize.set(shadowSize, shadowSize)
 Object.assign(sun.shadow.camera, {
   left: -40,
   right: 40,
@@ -101,8 +202,8 @@ Object.assign(sun.shadow.camera, {
 })
 sun.shadow.normalBias = 0.018
 sun.shadow.bias = -0.00012
-sun.shadow.radius = 2
-scene.add(sun, sun.target, new T.HemisphereLight(0xd5e6ff, 0xc5aa91, 1.18))
+sun.shadow.radius = 3
+scene.add(sun, sun.target, skyLight)
 const groups = new Map(),
   colors = new Map()
 function put(g, m, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -130,7 +231,7 @@ function box(x, y, z, w, h, d, m, rx = 0, ry = 0, rz = 0, round = 0) {
   let g = round
     ? new RoundedBoxGeometry(w, h, d, 2, round)
     : new T.BoxGeometry(w, h, d)
-  if (m.size) {
+  if (m.size && !round) {
     let uv = g.attributes.uv
     for (let i = 0; i < 24; i++)
       uv.setXY(
@@ -201,7 +302,7 @@ for (let i = -59; i < 58; i++) {
       Math.atan(x > 0 ? 0.071 : 0.042),
     )
 }
-const atlas = texture('trees.png'),
+const atlas = texture('trees.webp'),
   leaf = new T.MeshStandardMaterial({
     map: atlas,
     side: T.DoubleSide,
@@ -285,11 +386,19 @@ function gable(x, y, z, w, d, h, m, side = false) {
 }
 function windowAt(x, y, z, w, h, sign = 1, blinds = false) {
   box(x, y, z, w + 0.19, h + 0.19, 0.16, white)
-  box(x, y, z + 0.09 * sign, w, h, 0.04, pane)
+  box(
+    x,
+    y,
+    z + 0.09 * sign,
+    w,
+    h,
+    0.04,
+    blinds || Math.sin(x * 12 + y) > 0.55 ? litPane : pane,
+  )
   box(x, y, z + 0.12 * sign, 0.052, h, 0.04, white)
   box(x, y - h / 2 - 0.08, z + 0.06 * sign, w + 0.27, 0.09, 0.25, cream)
   if (blinds)
-    for (let j = 0; j < 9; j++)
+    for (let j = 0; j < 6; j++)
       box(
         x,
         y + h / 2 - 0.08 - j * 0.11,
@@ -303,13 +412,18 @@ function windowAt(x, y, z, w, h, sign = 1, blinds = false) {
 function garage(x, y, z, w, sign, m) {
   box(x, y + 1.23, z, w + 0.32, 2.55, 0.14, m)
   box(x, y + 1.14, z + 0.08 * sign, w, 2.28, 0.04, 0x695e56)
-  for (let j = 0; j < 5; j++)
-    for (let i = 0; i < 3; i++) {
-      let a = x + (w * (i - 1)) / 3,
-        b = y + 0.228 + j * 0.456
-      box(a, b, z + 0.117 * sign, w / 3 - 0.012, 0.444, 0.05, m)
-      box(a, b, z + 0.15 * sign, w / 3 - 0.12, 0.32, 0.035, m)
-    }
+  box(x, y + 1.14, z + 0.12 * sign, w - 0.05, 2.26, 0.07, garageSurface)
+  for (const signX of [-1, 1])
+    box(
+      x + (w / 2 + 0.06) * signX,
+      y + 1.2,
+      z + sign * 0.165,
+      0.15,
+      2.42,
+      0.11,
+      m,
+    )
+  box(x, y + 2.37, z + sign * 0.15, w + 0.24, 0.19, 0.13, m)
 }
 const palette = [
   0xe5dacf, 0xc4b099, 0x83918f, 0xa9a49d, 0xf2e4bf, 0xa1a7ad, 0xdcd5c1,
@@ -326,12 +440,55 @@ for (let [x, z, w, d, e] of lots) {
   f -= s * 0.3
   contact(x, f, w * 1.53, 4)
   block(x, z, w, d)
-  box(x, y + h / 2 - 0.45, z, w, h + 0.9, d, m)
+  box(x, y + h / 2 - 0.45, z, w, h + 0.9, d, clapboard(m))
   gable(x, y + h, z, d, w, 1.85, m, true)
   if (Math.abs(z - 14) > 34 || Math.abs(x) > 85) continue
+  for (let i of [-1, 1]) {
+    const edge = x + i * (w / 2 - 0.075)
+    box(edge, y + h / 2, f + s * 0.033, 0.12, h, 0.093, cream)
+    box(edge, y + h - 0.185, f + s * 0.086, 0.143, 0.122, 0.135, trim)
+    rod(V(edge, y, f + s * 0.14), V(edge, y + h, f + s * 0.14), 0.045, trim)
+  }
+  for (let j = 0; j < 2; j++) {
+    const Y = y + 1.5 + j * 2.47
+    for (let i of [-1, 1])
+      for (let k of [-1, 1]) {
+        box(x + i * (w * 0.5 + 0.03), Y, z + k * 2.42, 0.12, 1.39, 1.43, cream)
+        box(
+          x + i * (w * 0.5 + 0.102),
+          Y,
+          z + k * 2.42,
+          1.25,
+          1.24,
+          0.034,
+          pane,
+          0,
+          Math.PI / 2,
+        )
+      }
+  }
+  box(x, y + 2.51, f + 0.48 * s, 1.98, 0.13, 1.37, roof, 0.18 * s)
+  box(x, y + 0.135, f + 0.55 * s, 1.68, 0.32, 1.24, concrete)
+  box(x, y + 1.49, f + 0.15 * s, 0.64, 0.81, 0.035, pane)
+  if (Math.abs(x) < 42) {
+    for (const side of [-1, 1]) {
+      const line = x + side * w * 0.53
+      for (let l = 0; l < 22; l++) {
+        box(
+          line,
+          slope(line) + 0.79,
+          z + s * (d / 2 - l * 0.186),
+          0.068,
+          1.69 + Math.cos(l * 0.8) * 0.027,
+          0.177,
+          0x6d5741,
+        )
+      }
+    }
+  }
   const a = (rand() < 0.5 ? 1 : -1) * w * 0.266
   let c = rand() < 0.5 ? 0x55483f : cream
-  box(x + a, y + h / 2, f, w * 0.44, h, 1.35, m)
+  box(x + a, y + h / 2, f, w * 0.44, h, 1.35, clapboard(m))
   if (rand() < 0.75) gable(x + a, y + h, f - 0.9 * s, w * 0.44, 3.4, 1.13, m)
   else box(x + a, y + 2.75, f + 0.46 * s, w * 0.5, 0.15, 2, roof, s * 0.35)
   garage(x + a, y, f + 0.7 * s, w * 0.34, s, c)
@@ -354,16 +511,15 @@ for (let [x, z, w, d, e] of lots) {
   if (rand() < 0.69) {
     let height = 4 + rand() * 4,
       type = rand() < 0.55 ? 0 : 1
-    if (!(x < 0 && x > -15 && s === 1))
-      tree(x - a, end - 1.7 * s, height, type, 5.8)
+    if (Math.abs(x) > 16) tree(x - a, end - 1.7 * s, height, type, 5.8)
   }
 }
 // Split-level home
 block(0, -9.65, 9.9, 13.1)
 block(2.45, -1.65, 4.68, 3.28)
-box(0, 2.34, -9.65, 9.8, 5.9, 13.1, cream)
+box(0, 2.34, -9.65, 9.8, 5.9, 13.1, clapboard(0xfffaf4))
 gable(0, 5.29, -9.65, 13.1, 9.8, 2.38, cream, true)
-box(2.45, 2.64, -1.6, 4.7, 5.32, 3.2, cream)
+box(2.45, 2.64, -1.6, 4.7, 5.32, 3.2, clapboard(0xfffaf4))
 gable(2.45, 5.29, -2.05, 4.7, 4.76, 1.31, cream)
 const siding = 0xd1c8b9
 for (let j = 0; j < 35; j++) {
@@ -399,7 +555,29 @@ for (let x of [-4.94, 4.94])
   }
 box(-1, 2.45, -3, 1.59, 2.39, 0.22, trim)
 box(-1, 2.45, -2.86, 1.37, 2.31, 0.1, white)
-box(-1, 2.72, -2.8, 0.72, 1.42, 0.04, glass)
+box(-1, 2.72, -2.8, 0.72, 1.42, 0.04, pane)
+for (let x of [-1.54, -0.46]) box(x, 2.72, -2.795, 0.18, 1.86, 0.045, pane)
+for (let i = 0; i < 4; i++)
+  box(-1, 2.09 + i * 0.36, -2.768, 0.75, 0.021, 0.03, cream)
+box(-1, 2.72, -2.763, 0.029, 1.42, 0.031, cream)
+for (let x of [-1.97, -0.09]) {
+  box(x, 3.19, -2.89, 0.22, 0.34, 0.21, black)
+  box(
+    x,
+    3.19,
+    -2.824,
+    0.173,
+    0.255,
+    0.17,
+    new T.MeshBasicMaterial({ color: new T.Color(3.1, 1.72, 0.64) }),
+  )
+}
+for (let i = 0; i < 14; i++)
+  box(-1.935, 1.81, -2.89 + i * 0.106, 0.04, 0.89, 0.037, trim)
+box(-1.935, 2.28, -2.15, 0.12, 0.101, 1.61, trim)
+box(-1.93, 2.31, -1.82, 0.169, 0.227, 0.416, black)
+box(-1.94, 2.45, -1.82, 0.21, 0.05, 0.44, black)
+
 box(-1.49, 2.27, -2.75, 0.1, 0.19, 0.09, 0xb89659)
 box(-1, 3.78, -2.22, 2.77, 0.23, 2.34, trim)
 put(new T.ConeGeometry(2.08, 0.85, 4), roof, -1, 4.26, -2.27, 0, PI / 4)
@@ -422,14 +600,11 @@ for (let s of [-1, 1]) {
   box(-1.06, 0.17, 6.8 + s * 1.21, 2.53, 0.17, 0.11, trim)
   box(-1.06 + 1.2 * s, 0.17, 6.8, 0.11, 0.17, 2.5, trim)
 }
-tree(-1.06, 6.8, 4.51, 0, 4.74, 0.17)
 block(-1.06, 6.8, 0.5, 0.5)
-tree(-2.54, -0.09, 2.31, 3, 1.94, 1.03)
-rod(V(-2.54, 0, -0.09), V(-2.54, 2, -0.09), 0.12, bark)
-for (let j = 0; j < 18; j++) {
-  tree(-5.97, 8 - j * 0.79, 1.14 + rand() * 0.16, 3, 1.69)
-  if (j < 12) tree(-5.12, 7.8 - j * 0.9, 1, 2, 0.62)
-}
+block(-5.98, 1.2, 1, 13)
+block(-2.54, -0.09, 0.42, 0.42)
+rod(V(-2.54, -0.15, -0.09), V(-2.54, 2, -0.09), 0.12, bark)
+export const animateGarden = landscape(scene, slope, rod, bark, texture)
 for (let i of [-24, 6, 34, -42, 66]) {
   let z = street(i) - 5.91,
     y = slope(i)
@@ -483,16 +658,33 @@ function car(x, z, c) {
     box(x + dx, y + h + dx * Math.tan(a), z + dz, w, b, d, m, 0, 0, a, r)
   }
   body(0, 0.68, 0, 4.51, 0.79, 1.87, c, 0.2)
-  body(-0.24, 1.14, 0, 3.12, 0.9, 1.71, pane, 0.34)
-  body(-0.24, 1.54, 0, 2.57, 0.12, 1.56, c)
+  const canopy = new T.BoxGeometry(3.15, 0.64, 1.76)
+  const pts = canopy.attributes.position
+  for (let i = 0; i < pts.count; i++)
+    if (pts.getY(i) > 0) {
+      pts.setX(i, pts.getX(i) + (pts.getX(i) > 0 ? -0.63 : 0.29))
+      pts.setZ(i, pts.getZ(i) * 0.83)
+    }
+  canopy.computeVertexNormals()
+  put(canopy, glass, x - 0.19, y + 1.227, z, 0, 0, a)
+  for (let j = 0; j < 5; j++)
+    body(2.28, 0.51 + j * 0.072, 0, 0.035, 0.018, 1.1, 0x949491)
+  for (let t of [-1, 1]) {
+    body(-0.31, 1.6, t * 0.58, 2.13, 0.06, 0.056, steel)
+    body(-0.17, 1.245, t * 0.813, 0.12, 0.6, 0.068, steel)
+    body(-1.11, 1.245, t * 0.813, 0.084, 0.6, 0.068, steel)
+    body(-0.53, 0.975, t * 0.891, 2.62, 0.031, 0.047, 0xacb1bc)
+    body(-0.034, 0.86, t * 0.938, 0.194, 0.042, 0.03, 0x8f9191)
+    body(-0.92, 0.86, t * 0.938, 0.19, 0.042, 0.03, 0x8f9191)
+  }
+  body(-0.36, 1.54, 0, 2.34, 0.12, 1.56, c)
   body(0, 0.39, 0, 4.45, 0.18, 1.87, steel)
   body(2.24, 0.67, 0, 0.05, 0.43, 1.22, black)
   for (let s of [-1, 1]) {
     body(2.233, 0.86, s * 0.657, 0.077, 0.137, 0.465, cream)
     body(-2.22, 0.87, s * 0.67, 0.08, 0.18, 0.435, 0xa11917)
     body(0.91, 1.15, s * 0.965, 0.24, 0.13, 0.23, c)
-    body(-0.21, 1.24, s * 0.85, 0.105, 0.52, 0.038, black)
-    body(-0.24, 1.02, s * 0.86, 2.94, 0.034, 0.08, 0xb1b5bc)
+
     for (let t of [-1, 1]) {
       let X = x + 1.44 * t,
         Y = slope(X) + 0.405
@@ -549,24 +741,92 @@ for (let x of [-4.8, 4.72]) {
   rod(V(x, 0, z), V(x, 5.36, z), 0.049, trim)
 }
 for (let i = 0; i < 12; i++)
-  box(-3.95, 0.04, 7.53 - i * 0.88, 0.69, 0.39, 0.81, concrete, 0, 0, 0.042)
+  box(-3.95, -0.335, 7.53 - i * 0.88, 0.69, 0.39, 0.81, concrete, 0, 0, 0.042)
 for (let i = 0; i < 14; i++)
   box(5.53, 0.54, i * 0.56, 0.15, 0.37, 0.55, concrete)
 for (let i = 0; i < 13; i++)
   box(-2.15, 0.025, 1.31 + i * 0.52, 0.14, 0.26, 0.51, 0x746456)
 
+// Road hardware, thresholds, roof flashing and cedar edging
+for (let x of [-1.5, 17.6, -22.6]) {
+  const y = slope(x) + 0.05,
+    z = street(x) - 4
+  rod(V(x, y - 0.023, z), V(x, y + 0.009, z), 0.243, 0x373631)
+  for (let j = -4; j <= 4; j++)
+    box(
+      x + j * 0.048,
+      y + 0.019,
+      z,
+      0.022,
+      0.024,
+      0.445 - Math.abs(j) * 0.036,
+      0x706b60,
+      0,
+      0,
+      0.06,
+    )
+}
+for (let i = 0; i < 350; i++) {
+  let x = -2.13 + rand() * 2.14,
+    z = 5.73 + rand() * 2.14
+  put(
+    new T.IcosahedronGeometry(0.033 + rand() * 0.037),
+    i % 3 ? cream : 0xd3c4ae,
+    x,
+    0.16 + rand() * 0.023,
+    z,
+    rand(),
+    rand(),
+  )
+}
+for (let s of [-1, 1]) {
+  box(2.45 + s * 1.26, 5.914, 0.794, 2.89, 0.17, 0.116, trim, 0, 0, -s * 0.509)
+  box(
+    2.45 + s * 1.26,
+    6.032,
+    0.833,
+    2.94,
+    0.073,
+    0.125,
+    0x413c35,
+    0,
+    0,
+    -s * 0.509,
+  )
+  box(2.45 + s * 1.12, 2.93, 0.34, 0.14, 0.22, 0.58, trim, 0.24)
+}
+box(-2.6, 5.155, -2.68, 5.4, 0.139, 0.176, 0x63594e)
+for (let x of [-4.8, -1.96, 4.73])
+  for (let y of [1.1, 2.45, 4.13])
+    box(x, y, x < 0 ? -2.91 : 0.23, 0.14, 0.055, 0.13, trim)
 bake(scene)
+export const rain = rainSystem(scene, road, drive, street, slope)
+export function weather(setting) {
+  daylight(setting !== 1)
+  rain.toggle(setting === 2)
+  if (setting === 2) {
+    scene.fog.color.set(0x9babb5)
+    scene.fog.density = 0.015
+    scene.backgroundIntensity = 0.26
+    scene.environmentIntensity = 0.21
+    skyLight.color.set(0xc2d2e2)
+    skyLight.intensity = 0.62
+    sun.color.set(0xd1e4ff)
+    sun.intensity = 0.43
+    litPane.emissiveIntensity = 2.55
+  }
+}
 // Living room, dining area and kitchen
 room.background = new T.Color(0xdfefff)
-room.add(new T.HemisphereLight(0xfff2df, 0xffc38b, 1.32))
+room.add(new T.HemisphereLight(0xfff2df, 0xffc38b, 0.57))
 function light(x, y, z, color, power, d) {
   let l = new T.PointLight(color, power, d)
   l.position.set(x, y, z)
   room.add(l)
 }
-light(2, 2.2, -1, 0xffedcc, 11, 8)
+light(2, 2.2, -1, 0xffedcc, 3, 8)
 light(-3, 2, 2, 0xffefd6, 14, 7)
-const linen = 0xead8bc,
+const linen = tex('leather_white', 0xffe6ca, 1.2),
   gold = 0xb38845,
   walnut = 0x69452b,
   ivory = 0xf7eddf
@@ -593,75 +853,95 @@ for (let z of [-3, -1.28, 0.44, 2.16]) {
   for (let i = 0; i < 11; i++)
     box(4.68, 2.56 - 0.145 * i, z, 0.03, 0.097, 1.52, 0xcecbc3)
 }
-light(4.24, 1.5, 0, 0xfff9e9, 6, 5)
-function sofa(x, z, a) {
-  const piece = (u, y, v, w, h, d, m, r = 0.08) =>
-    box(
-      x + u * Math.cos(a) + v * Math.sin(a),
+light(4.24, 1.5, 0, 0xfff9e9, 3, 5)
+const sunlight = new T.DirectionalLight(0xffddb0, 2.9)
+sunlight.position.set(4.64, 2.6, 1.5)
+sunlight.target.position.set(1.2, 0.8, -0.9)
+sunlight.castShadow = true
+sunlight.shadow.mapSize.set(2048, 2048)
+Object.assign(sunlight.shadow.camera, {
+  left: -6,
+  right: 6,
+  bottom: -6,
+  top: 6,
+  near: 0.01,
+  far: 16,
+})
+sunlight.shadow.bias = -0.00025
+sunlight.shadow.normalBias = 0.012
+room.add(sunlight, sunlight.target)
+
+// Fit textured furnishings by their measured bounding boxes, with their feet on the floor.
+const models = new GLTFLoader()
+function furnish(name, placements) {
+  models.load('assets/models/' + name + '.gltf', ({ scene: model }) => {
+    const bounds = new T.Box3().setFromObject(model)
+    const size = bounds.getSize(V()),
+      center = bounds.getCenter(V())
+    model.traverse((o) => {
+      if (!o.isMesh) return
+      o.castShadow = o.receiveShadow = true
+      if (name === 'sofa_03') o.material.color.multiplyScalar(1.76)
+    })
+    for (const [
+      x,
       y,
-      z - u * Math.sin(a) + v * Math.cos(a),
-      w,
-      h,
-      d,
-      m,
-      0,
-      a,
-      0,
-      r,
-    )
-  piece(0, 0.26, 0, 2.79, 0.4, 0.99, linen)
-  piece(0, 0.68, -0.38, 2.75, 0.88, 0.33, linen, 0.15)
-  for (let i of [-1, 0, 1]) {
-    piece(i * 0.773, 0.52, 0.126, 0.766, 0.23, 0.78, 0xf5e7d1)
-    piece(i * 0.76, 0.876, -0.24, 0.78, 0.61, 0.26, linen, 0.13)
-  }
-  for (let s of [-1, 1]) {
-    piece(s * 1.28, 0.55, 0, 0.29, 0.51, 1.09, linen, 0.134)
-    piece(
-      s * 0.87,
-      0.87,
-      0.07,
-      0.51,
-      0.51,
-      0.22,
-      s > 0 ? 0xb27251 : 0xb9a17c,
-      0.11,
-    )
-  }
-  block(
-    x,
-    z,
-    Math.abs(Math.sin(a)) > 0.5 ? 1 : 2.78,
-    Math.abs(Math.sin(a)) > 0.5 ? 2.78 : 1,
-    furniture,
-  )
+      z,
+      angle,
+      height,
+      width = (height * size.x) / size.y,
+      depth = (height * size.z) / size.y,
+    ] of placements) {
+      const item = model.clone()
+      item.position.set(-center.x, -bounds.min.y, -center.z)
+      const holder = new T.Group()
+      holder.add(item)
+      holder.position.set(x, y, z)
+      holder.rotation.y = angle
+      holder.scale.set(width / size.x, height / size.y, depth / size.z)
+      room.add(holder)
+    }
+  })
 }
-sofa(4, -1.36, -PI / 2)
-sofa(1.9, 1.19, PI)
-box(1.77, 0.023, -1.37, 3.83, 0.034, 3.5, 0x7c382b)
-for (let i = 0; i < 5; i++)
-  box(
-    1.77,
-    0.042 + i * 0.003,
-    -1.37,
-    3.68 - i * 0.13,
-    0.008,
-    3.35 - i * 0.13,
-    [gold, 0x803c34, linen, 0x333844, 0x903e2e][i],
-  )
-for (let i = 0; i < 9; i++)
-  for (let j = 0; j < 7; j++)
+furnish('sofa_03', [
+  [4, 0, -1.36, -PI / 2, 1.18, 2.85, 1.13],
+  [1.9, 0, 1.19, PI, 1.12, 2.75, 1.11],
+])
+block(4, -1.36, 1.01, 2.76, furniture)
+block(1.9, 1.19, 2.71, 1.05, furniture)
+furnish('potted_plant_02', [
+  [4.01, 0, -3.64, 0.23, 1.47],
+  [-0.3, 0, -3.56, 1.4, 1.15],
+  [4.2, 0, 1.34, 3.13, 1.37],
+])
+furnish('potted_plant_04', [
+  [3.47, 0, -3.16, 0, 0.66],
+  [-0.95, 0, -3.86, 1, 0.58],
+  [-4.17, 1, 2.87, 0, 0.51],
+  [2.61, 1.21, -4.45, 0, 0.45],
+])
+box(
+  1.77,
+  0.032,
+  -1.37,
+  3.83,
+  0.057,
+  3.5,
+  mat(0xfff4ee, rug, { bumpMap: rug, bumpScale: 0.007 }),
+)
+const scroll = mat(0xffebd1, carving, { bumpMap: carving, bumpScale: 0.13 })
+for (let k = 0; k < 6; k++) {
+  for (let s of [-1, 1])
     box(
-      0.49 + i * 0.32,
-      0.065,
-      -2.51 + j * 0.38,
-      0.143,
-      0.008,
-      0.143,
-      (i + j) % 2 ? gold : linen,
-      0,
-      0.785,
+      1.79 + (k - 2.5) * 0.25,
+      0.48,
+      -1.38 + 0.501 * s,
+      0.25,
+      0.14,
+      0.017,
+      scroll,
     )
+}
 block(1.79, -1.38, 1.44, 0.89, furniture)
 box(1.79, 0.49, -1.38, 1.58, 0.13, 1, walnut, 0, 0, 0, 0.055)
 box(1.79, 0.56, -1.38, 1.46, 0.026, 0.91, gold)
@@ -687,50 +967,93 @@ for (let j = 0; j < 3; j++)
     0,
     j * 0.14,
   )
-for (let i = 0; i < 26; i++)
-  for (let j = 0; j < 7; j++)
-    box(
-      0.26 + j * 0.42,
-      0.057 + i * 0.114,
-      -4.77,
-      0.415,
-      0.11,
-      0.31 + rand() * 0.05,
-      [0xbcad99, 0xdac9b4, 0xb8a991, 0xd8cbb9][Math.floor(rand() * 4)],
-    )
-box(1.3, 1.97, -4.5, 1.96, 1.12, 0.1, black)
-box(1.3, 1.97, -4.44, 1.88, 1.04, 0.03, glass)
-box(1.3, 0.66, -4.52, 1.63, 1.21, 0.36, black)
-box(1.3, 0.63, -4.31, 1.4, 0.95, 0.09, glass)
-box(2.59, 0.61, -4.53, 0.78, 1.18, 0.34, walnut)
-for (let i = 0; i < 4; i++)
-  for (let j = 0; j < 6; j++)
-    rod(
-      V(2.3 + i * 0.184, 0.151 + j * 0.18, -4.42),
-      V(2.3 + i * 0.184, 0.151 + j * 0.18, -4.19 + rand() * 0.1),
-      0.087,
-      j % 2 ? walnut : gold,
-    )
-block(1.5, -4.61, 3, 1, furniture)
-function plant(x, z, h) {
-  rod(V(x, 0, z), V(x, 0.43, z), 0.17, cream, 0.245)
-  for (let i = 0; i < 27; i++) {
-    let a = rand() * 6.28,
-      l = h * (0.27 + rand() * 0.46),
-      p = V(x + 0.38 * Math.cos(a), 0.37 + l, z + 0.38 * Math.sin(a))
-    rod(V(x, 0.28, z), p, 0.009, 0x46541c)
-    put(
-      new T.SphereGeometry(1, 8, 6).scale(0.113, 0.027, 0.22),
-      i % 2 ? 0x486529 : 0x2f491a,
-      ...p.toArray(),
-      0.57,
-      a,
-    )
-  }
+const masonry = tex('stacked_stone_wall', 0xffffff, 2)
+masonry.color.multiplyScalar(2.25)
+masonry.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <map_fragment>',
+    `#include <map_fragment>
+ float gray=dot(diffuseColor.rgb,vec3(.299,.587,.114));
+ diffuseColor.rgb=mix(vec3(gray),diffuseColor.rgb,.18)*1.4+.15;`,
+  )
 }
-plant(4.06, -3.66, 1.6)
-plant(-0.24, -3.73, 1.26)
-plant(4.15, 1.35, 1.45)
+box(1.52, 1.5, -4.76, 2.97, 3, 0.36, masonry)
+box(1.3, 1.97, -4.5, 1.96, 1.12, 0.1, black)
+box(
+  1.3,
+  1.97,
+  -4.44,
+  1.88,
+  1.04,
+  0.03,
+  mat(0x222328, null, { roughness: 0.45 }),
+)
+box(1.3, 0.66, -4.52, 1.63, 1.21, 0.36, black)
+const flames = new T.MeshBasicMaterial({
+  map: hearth,
+  color: new T.Color(3, 2.4, 1.8),
+})
+const timer = { value: 0 }
+flames.onBeforeCompile = (s) => {
+  s.uniforms.elapsed = timer
+  s.fragmentShader =
+    'uniform float elapsed;\n' +
+    s.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
+ vec2 f=vMapUv;
+ f.x+=.012*sin(elapsed*3.+f.y*16.+sin(f.x*19.+elapsed*2.1))*smoothstep(.1,.4,f.y);
+ f.y+=.018*sin(elapsed*5.+f.x*32.)*smoothstep(.16,.5,f.y);
+ diffuseColor*=texture2D(map,f);`,
+    )
+}
+box(1.3, 0.63, -4.31, 1.4, 0.95, 0.09, flames)
+const fireLight = new T.PointLight(0xff782b, 1.9, 3.5)
+fireLight.position.set(1.3, 0.48, -3.98)
+room.add(fireLight)
+export function flicker(t) {
+  timer.value = t
+  fireLight.intensity =
+    2.5 + 0.4 * Math.sin(t * 11.4) + 0.21 * Math.sin(t * 18.6)
+}
+for (let i = 0; i < 6; i++)
+  box(1.3, 1.128 + i * 0.019, -4.32, 1.61, 0.009, 0.053, 0x484342)
+box(1.3, 0.092, -4.21, 1.94, 0.13, 0.74, masonry)
+box(1.3, 1.277, -4.33, 1.83, 0.062, 0.43, 0x3d332c)
+
+box(2.59, 0.61, -4.53, 0.78, 1.18, 0.34, walnut)
+const endGrain = mat(0xa9794b)
+endGrain.onBeforeCompile = (s) => {
+  s.vertexShader =
+    'varying vec3 vWood;\n' +
+    s.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+ vWood=position;`,
+    )
+  s.fragmentShader =
+    'varying vec3 vWood;\n' +
+    s.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+ vec2 d=(fract((vWood.xy-vec2(2.3,.151))/vec2(.184,.18)+.5)-.5);
+ float angle=atan(d.y,d.x);
+ float dist=length(d)*(1.+.041*sin(6.*angle)+.05*sin(angle*3.+vWood.x));
+ float rings=sin(129.*dist+sin(45.*dist));
+ float grain=fract(sin(dot(floor(vWood.xy*650.),vec2(41.3,69.5)))*1326.);
+ diffuseColor.rgb*=(.94+.14*rings+.27*grain)*(1.-.71*smoothstep(.356,.478,dist));`,
+    )
+}
+for (let i = 0; i < 4; i++)
+  for (let j = 0; j < 6; j++) {
+    const x = 2.3 + i * 0.184,
+      y = 0.151 + j * 0.18,
+      z = -4.23 + rand() * 0.09,
+      r = 0.08 + rand() * 0.012
+    rod(V(x, y, -4.46), V(x, y, z), r, bark)
+    rod(V(x, y, z), V(x, y, z + 0.012), r * 0.94, endGrain)
+  }
+block(1.5, -4.61, 3, 1, furniture)
 for (let x of [-0.48, 3.28]) {
   rod(V(x, 0, -4), V(x, 1.26, -4), 0.027, gold)
   rod(V(x, 0.01, -4), V(x, 0.075, -4), 0.21, gold)
@@ -741,7 +1064,7 @@ for (let x of [-0.48, 3.28]) {
     new T.MeshBasicMaterial({ color: 0xffba68 }),
     0.127,
   )
-  light(x, 1.1, -3.84, 0xff9b45, 2.6, 2.4)
+  light(x, 1.1, -3.84, 0xff9b45, 4.5, 2.4)
 }
 box(-1.88, 0.67, -4.55, 1.75, 1.34, 0.56, steel)
 box(-1.88, 0.751, -4.15, 1.74, 0.115, 0.42, black)
@@ -752,7 +1075,42 @@ for (let j = 0; j < 52; j++) {
     box(x + 0.015, 0.864, -4.185, 0.018, 0.04, 0.19, black)
 }
 box(-1.88, 1.36, -4.55, 1.85, 0.055, 0.64, black)
-box(-1.88, 0.29, -3.45, 1, 0.54, 0.38, walnut)
+box(-1.88, 0.5, -3.45, 1, 0.13, 0.42, glass, 0, 0, 0, 0.052)
+for (let i of [-1, 1])
+  for (let j of [-1, 1])
+    box(-1.88 + i * 0.416, 0.23, -3.45 + j * 0.144, 0.072, 0.46, 0.072, steel)
+for (let i of [-1, 1]) {
+  box(-1.88 + i * 0.821, 0.4, -4.004, 0.088, 0.805, 0.093, black)
+  box(-1.88 + i * 0.833, 0.795, -4.146, 0.084, 0.146, 0.442, black)
+}
+box(-1.88, 1.017, -4.225, 0.78, 0.285, 0.054, black, -0.16)
+box(-1.88, 0.873, -4.179, 0.87, 0.024, 0.122, walnut)
+for (let j of [-1, 0, 1])
+  box(-1.88 + j * 0.087, 0.09, -4.187, 0.044, 0.028, 0.234, gold, 0.12)
+for (let i of [-1, 1]) {
+  box(
+    -1.88 + i * 0.188,
+    1.034,
+    -4.177,
+    0.353,
+    0.259,
+    0.012,
+    ivory,
+    -0.16,
+    i * 0.061,
+  )
+  for (let j = 0; j < 17; j++)
+    box(
+      -1.88 + i * 0.188,
+      0.93 + 0.012 * j,
+      -4.14 - 0.002 * j,
+      0.31,
+      0.0016,
+      0.006,
+      black,
+    )
+}
+
 block(-1.88, -4, 1.8, 1.6, furniture)
 rod(V(-1.88, 2.07, -4.91), V(-1.88, 2.07, -4.78), 0.35, gold)
 for (let i = 0; i < 10; i++) {
@@ -803,4 +1161,27 @@ for (let i = 0; i < 12; i++) {
 }
 box(-1.83, 2.12, -4.742, 0.018, 0.21, 0.014, black, 0, 0, -0.8)
 box(-1.97, 2.1, -4.74, 0.018, 0.19, 0.014, black, 0, 0, 1.29)
+// Fruit bowl, cup, picture rail, sofa trim and accessories
+rod(V(2.08, 0.59, -1.47), V(2.08, 0.676, -1.47), 0.087, cream, 0.191)
+for (let j = 0; j < 6; j++) {
+  let x = 2.08 + 0.105 * Math.cos(j * 1.26),
+    z = -1.47 + 0.104 * Math.sin(j * 1.26)
+  put(
+    new T.SphereGeometry(0.063, 16, 10),
+    [0xb32916, 0xea9122, 0x8b9c36][j % 3],
+    x,
+    j === 5 ? 0.779 : 0.699,
+    z,
+  )
+}
+rod(V(1.83, 0.595, -1.119), V(1.83, 0.731, -1.119), 0.047, white, 0.056)
+rod(V(1.83, 0.729, -1.119), V(1.83, 0.733, -1.119), 0.049, walnut)
+put(new T.TorusGeometry(0.04, 0.009, 8, 16), cream, 1.888, 0.672, -1.119)
+for (let j = 0; j < 7; j++) {
+  box(-4.085, 0.64, -0.96 + j * 0.635, 0.024, 0.21, 0.024, 0x837867)
+  box(-4.085, 2.04, -0.96 + j * 0.635, 0.024, 0.21, 0.024, 0x837867)
+}
+box(-4.08, 1.18, 1, 0.35, 0.38, 0.57, 0x656266, 0, 0, 0, 0.056)
+for (let j = 0; j < 4; j++)
+  box(-4.06, 1.367, 0.806 + j * 0.122, 0.24, 0.012, 0.054, black)
 bake(room)

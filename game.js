@@ -1,5 +1,11 @@
+import { lens } from './optics.js'
+
 import * as T from './three.module.min.js'
 import {
+  weather,
+  rain,
+  animateGarden,
+  flicker,
   reflections,
   scene,
   room,
@@ -9,7 +15,7 @@ import {
   V,
   rim,
   PI,
-} from './world.js'
+} from './world.js?v=2'
 const $ = (s) => document.querySelector(s),
   view = $('#view'),
   action = $('#action'),
@@ -26,15 +32,59 @@ renderer.shadowMap.needsUpdate = true
 renderer.toneMapping = T.ACESFilmicToneMapping
 const camera = new T.PerspectiveCamera(60, 1, 0.035, 410),
   p = camera.position
+const compact = matchMedia('(pointer: coarse)').matches
 function resize() {
   camera.aspect = innerWidth / innerHeight
-  camera.fov = camera.aspect < 1 ? 78 : 58
+  camera.fov = camera.aspect < 1 ? 78 : 56
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6))
+  renderer.setPixelRatio(
+    Math.min(
+      devicePixelRatio,
+      1.6,
+      Math.sqrt((compact ? 1100000 : 2300000) / (innerWidth * innerHeight)),
+    ),
+  )
   renderer.setSize(innerWidth, innerHeight)
 }
 onresize = resize
 resize()
+const render = lens(renderer, scene, camera)
+let sky = 2,
+  dirty = true,
+  loaded = false
+const options = $('#weather')
+function showOptions(open) {
+  options.hidden = !open
+  $('#sky').setAttribute('aria-expanded', String(open))
+}
+$('#sky').onclick = () => showOptions(options.hidden)
+for (const btn of options.children) {
+  btn.onclick = () => {
+    sky = Number(btn.dataset.weather)
+    weather(sky)
+    $('#sky span').textContent = btn.textContent
+    for (const item of options.children)
+      item.setAttribute('aria-pressed', String(item === btn))
+    showOptions(false)
+    dirty = true
+  }
+}
+document.addEventListener('pointerdown', (event) => {
+  if (!event.target.closest('.options') || event.target.closest('#help'))
+    showOptions(false)
+})
+let savePhoto = false
+function downloadPhoto() {
+  view.toBlob((blob) => {
+    if (!blob) return
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'Tory-Ave-' + mode + '-' + Date.now() + '.png'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+  })
+}
 const keys = {},
   joy = { x: 0, y: 0 }
 let mode,
@@ -66,6 +116,8 @@ function face(v) {
 }
 function choose(m) {
   mode = m
+  dirty = true
+  showOptions(false)
   charging = flight = playing = false
   ball.visible = false
   meter.style.display = 'none'
@@ -73,12 +125,13 @@ function choose(m) {
   for (let k of ['walk', 'fly', 'inside'])
     $('#' + k).classList.toggle('on', m === k)
   $('#height').style.display = m === 'fly' ? 'flex' : 'none'
-  $('#score').style.display = m === 'walk' ? 'block' : 'none'
+  $('#score').style.display = 'none'
+  $('#sky').hidden = m === 'inside'
   if (m === 'walk') {
     say('')
     stats()
-    p.set(-10.9, 1.47, 12.6)
-    face(V(0.25, 2.45, 1))
+    p.set(-9.15, 1.47, 12.25)
+    face(V(0.04, 2.26, 1))
     label('Play hoops')
   }
   if (m === 'fly') {
@@ -88,8 +141,8 @@ function choose(m) {
     say('Space ↑   ·   C ↓')
   }
   if (m === 'inside') {
-    p.set(0.35, 1.55, 2.55)
-    face(V(1.61, 1.19, -3.68))
+    p.set(-0.12, 1.55, 1.06)
+    face(V(1.58, 1.1, -3.68))
     label('Play piano')
     say('Living room  ·  1–8 to play')
   }
@@ -149,6 +202,7 @@ function interact() {
   if (!playing) {
     if (near) return choose('inside')
     playing = true
+    $('#score').style.display = 'block'
     made = attempts = streak = 0
     stats()
     p.set(-0.41, 1.7, 4.15)
@@ -254,6 +308,8 @@ onkeydown = (e) => {
   keys[e.code] = true
   if (e.code === 'Space') e.preventDefault()
   if (e.code === 'KeyE' || (e.code === 'Space' && playing)) interact()
+  if (e.code === 'Escape') showOptions(false)
+  if (e.code === 'KeyP') savePhoto = true
   if (e.code === 'KeyR') choose('walk')
   if (e.code === 'KeyH') document.body.classList.toggle('hidden')
   if (e.key === '?') help.showModal()
@@ -323,7 +379,8 @@ function move(dt) {
     1.51,
   )
   camera.rotation.set(pitch, yaw, 0, 'YXZ')
-  let speed = (keys.ShiftLeft ? 6 : 3) * (fly ? 3 : 1) * dt
+  let speed =
+    (keys.ShiftLeft ? 5.6 : inside ? 1.75 : 2.58) * (fly ? 3.5 : 1) * dt
   const v = V(axis('KeyD', 'KeyA') + joy.x, 0, axis('KeyS', 'KeyW') + joy.y)
     .clampLength(0, 1)
     .applyAxisAngle(V(0, 1, 0), yaw)
@@ -374,12 +431,35 @@ function frame(t) {
     shoot(dt, t)
   }
   if (t > until) $('#toast').textContent = ''
-  renderer.render(mode === 'inside' ? room : scene, camera)
+  if (loaded) {
+    if (dirty) renderer.shadowMap.needsUpdate = true
+    dirty = false
+    rain.tick(t * 0.001)
+    animateGarden(t * 0.001)
+    flicker(t * 0.001)
+    render(mode === 'inside' ? room : scene)
+    if (savePhoto) {
+      downloadPhoto()
+      savePhoto = false
+    }
+  }
   requestAnimationFrame(frame)
+}
+let progressMax = 0
+T.DefaultLoadingManager.onProgress = (url, done, total) => {
+  const bar = $('#bar')
+  progressMax = Math.max(progressMax, done / total)
+  if (bar) bar.style.transform = 'scaleX(' + progressMax + ')'
 }
 T.DefaultLoadingManager.onLoad = () => {
   renderer.shadowMap.needsUpdate = true
-  reflections(renderer)
-  $('#loading')?.remove()
+  if (!compact && renderer.extensions.has('EXT_color_buffer_float'))
+    reflections(renderer)
+  weather(sky)
+  dirty = true
+  loaded = true
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => $('#loading')?.remove()),
+  )
 }
 requestAnimationFrame(frame)
