@@ -162,7 +162,7 @@ export function landscape(scene, slope, twig, bark, texture) {
   function bush(x, z, y, w, h, quantity) {
     for (let i = 0; i < quantity; i++) {
       let a = random() * tau,
-        t = random() * 2.65 - 1.22,
+        t = Math.asin(random() * 2 - 1),
         r = Math.cos(t) * w * 0.408
       const p = v(
         x + Math.sin(a) * r,
@@ -176,8 +176,8 @@ export function landscape(scene, slope, twig, bark, texture) {
         d,
         d,
         -a,
-        1.18 - t + random() * 0.47,
-        0.51 + random() * 0.7,
+        -t + (random() - 0.5) * 0.94,
+        0.91 + random() * 0.86,
         0.009,
       )
     }
@@ -186,7 +186,7 @@ export function landscape(scene, slope, twig, bark, texture) {
   maple(-14.6, 5.2, slope(-14.6), 6.5, 1)
   maple(11.3, 6.6, slope(11.3), 5.4, 0)
   maple(-7, 22, slope(-7), 6.8, 1)
-  bush(-2.54, -0.09, 1, 2.18, 2.48, 780)
+  bush(-2.74, -0.09, 0.86, 1.96, 2.43, 1020)
   for (let i = 0; i < 24; i++) {
     const z = 7.66 - i * 0.56
     bush(-5.98, z, slope(-5.98), 1.13, 1.28 + random() * 0.22, 165)

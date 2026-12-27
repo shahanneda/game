@@ -1,15 +1,15 @@
+import { buildHome } from './home.js?v=3'
 import { GLTFLoader } from './loader.min.js'
-import { rainSystem } from './rain.js'
-import { landscape } from './garden.js'
+import { rainSystem } from './rain.js?v=3'
+import { landscape } from './garden.js?v=3'
 import * as T from './three.module.min.js'
 import { mergeGeometries } from './BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from './RoundedBoxGeometry.js'
 import { HDRLoader } from './HDRLoader.js'
 import lots from './lots.js'
 export const scene = new T.Scene(),
-  room = new T.Scene(),
-  obstacles = [],
-  furniture = []
+  room = new T.Group(),
+  obstacles = []
 export const V = (...a) => new T.Vector3(...a),
   PI = Math.PI
 let seed = 163,
@@ -100,7 +100,6 @@ const road = tex('asphalt_04', 0xd7d9da, 5),
   grass = tex('grass_ground', 0xc5ea98),
   stone = tex('gravel_stones'),
   roof = mat(0xb9b5ad, tiles[2], { bumpMap: tiles[2], bumpScale: 0.12 }),
-  wood = tex('wood_floor'),
   bark = tex('bark_brown_01')
 const glass = mat(0x222322, null, { metalness: 0.28, roughness: 0.29 })
 roof.size = 2.85
@@ -129,6 +128,21 @@ export function reflections(renderer) {
   pane.needsUpdate = true
   litPane.envMap = probe.texture
   litPane.needsUpdate = true
+  // Local room reflections for glass, metal fittings and the television.
+  for (const [x, d, surfaces] of [
+    [2.5, 4.6, [screen, home.chrome]],
+    [2.83, 12.91, [home.slider, home.steel]],
+  ]) {
+    const target = new T.WebGLCubeRenderTarget(128, { type: T.HalfFloatType })
+    const eye = new T.CubeCamera(0.09, 26, target)
+    eye.position.set(x, 4.16, -d)
+    eye.update(renderer, scene)
+    for (const m of surfaces) {
+      m.envMap = target.texture
+      m.envMapIntensity = 0.65
+      m.needsUpdate = true
+    }
+  }
 }
 const c = document.createElement('canvas')
 c.width = c.height = 128
@@ -159,10 +173,10 @@ function setSky() {
   const t = skies[+golden] || skies[0] || skies[1]
   if (!t) return
   scene.environment = scene.background = t
-  room.environment = skies[0] || t
+
   scene.backgroundIntensity = golden ? 0.84 : 0.88
   scene.environmentIntensity = golden ? 0.34 : 0.39
-  room.environmentIntensity = 0.16
+
   scene.backgroundRotation.y = scene.environmentRotation.y = golden ? 1.9 : 0.7
 }
 ;['kloofendal_48d_partly_cloudy_puresky', 'evening_road_01_puresky'].forEach(
@@ -251,8 +265,8 @@ function rod(a, b, r, m, rb = r) {
   )
   put(g, m, ...p.toArray())
 }
-function block(x, z, w, d, list = obstacles) {
-  list.push([
+function block(x, z, w, d) {
+  obstacles.push([
     x - w / 2 - 0.22,
     x + w / 2 + 0.22,
     z - d / 2 - 0.22,
@@ -345,7 +359,30 @@ function gable(x, y, z, w, d, h, m, side = false) {
     len = Math.hypot(h, w / 2) + 0.47
   for (let s of [-1, 1]) {
     const offset = (s * len * Math.cos(a)) / 2
-    if (side)
+    if (side && x === 0 && s === 1) {
+      // Stop the overhang where the front gable meets the main roof.
+      const width = d / 2 + 0.53
+      box(
+        -d / 4 - 0.145,
+        y + h - (len * Math.sin(a)) / 2,
+        z + offset,
+        width,
+        0.16,
+        len,
+        roof,
+        a * s,
+      )
+      box(
+        d / 4,
+        y + h - ((len - 0.61) * Math.sin(a)) / 2,
+        z + offset - 0.305 * Math.cos(a),
+        d / 2,
+        0.16,
+        len - 0.61,
+        roof,
+        a * s,
+      )
+    } else if (side)
       box(
         x,
         y + h - (len * Math.sin(a)) / 2,
@@ -515,16 +552,23 @@ for (let [x, z, w, d, e] of lots) {
   }
 }
 // Split-level home
-block(0, -9.65, 9.9, 13.1)
-block(2.45, -1.65, 4.68, 3.28)
-box(0, 2.34, -9.65, 9.8, 5.9, 13.1, clapboard(0xfffaf4))
+const outer = clapboard(0xfffaf4)
+box(0, 2.34, -16.13, 9.8, 5.9, 0.14, outer)
+for (const side of [-1, 1])
+  box(4.84 * side, 2.34, -9.65, 0.12, 5.9, 13.1, outer)
+box(-3.37, 2.34, -3.16, 3.06, 5.9, 0.12, outer)
+box(-0.045, 2.34, -3.16, 0.31, 5.9, 0.12, outer)
+box(-1.02, 0.415, -3.16, 1.65, 1.88, 0.12, outer)
+box(-1.02, 4.445, -3.16, 1.65, 1.69, 0.12, outer)
 gable(0, 5.29, -9.65, 13.1, 9.8, 2.38, cream, true)
-box(2.45, 2.64, -1.6, 4.7, 5.32, 3.2, clapboard(0xfffaf4))
+box(2.45, 1.32, -1.6, 4.7, 2.64, 3.2, outer)
+box(2.45, 3.97, -0.055, 4.7, 2.64, 0.11, outer)
+for (const x of [0.16, 4.74]) box(x, 3.97, -1.6, 0.12, 2.64, 3.2, outer)
 gable(2.45, 5.29, -2.05, 4.7, 4.76, 1.31, cream)
 const siding = 0xd1c8b9
 for (let j = 0; j < 35; j++) {
   let y = 0.13 + j * 0.148
-  box(-2.4, y, -3.09, 5, 0.023, 0.048, siding)
+  if (y < 1.34 || y > 3.61) box(-2.4, y, -3.09, 5, 0.023, 0.048, siding)
   box(2.45, y, 0.016, 4.7, 0.022, 0.045, siding)
   box(-4.92, y, -9.65, 0.055, 0.024, 13.1, siding)
   box(4.92, y, -8.1, 0.055, 0.024, 16.2, siding)
@@ -553,13 +597,6 @@ for (let x of [-4.94, 4.94])
     box(x, 4, z, 0.15, 1.38, 1.17, white)
     box(x * 1.018, 4, z, 0.04, 1.22, 1.02, glass)
   }
-box(-1, 2.45, -3, 1.59, 2.39, 0.22, trim)
-box(-1, 2.45, -2.86, 1.37, 2.31, 0.1, white)
-box(-1, 2.72, -2.8, 0.72, 1.42, 0.04, pane)
-for (let x of [-1.54, -0.46]) box(x, 2.72, -2.795, 0.18, 1.86, 0.045, pane)
-for (let i = 0; i < 4; i++)
-  box(-1, 2.09 + i * 0.36, -2.768, 0.75, 0.021, 0.03, cream)
-box(-1, 2.72, -2.763, 0.029, 1.42, 0.031, cream)
 for (let x of [-1.97, -0.09]) {
   box(x, 3.19, -2.89, 0.22, 0.34, 0.21, black)
   box(
@@ -578,9 +615,14 @@ box(-1.935, 2.28, -2.15, 0.12, 0.101, 1.61, trim)
 box(-1.93, 2.31, -1.82, 0.169, 0.227, 0.416, black)
 box(-1.94, 2.45, -1.82, 0.21, 0.05, 0.44, black)
 
-box(-1.49, 2.27, -2.75, 0.1, 0.19, 0.09, 0xb89659)
-box(-1, 3.78, -2.22, 2.77, 0.23, 2.34, trim)
-put(new T.ConeGeometry(2.08, 0.85, 4), roof, -1, 4.26, -2.27, 0, PI / 4)
+box(-1, 3.78, -2.1, 2.77, 0.23, 2.08, trim)
+put(
+  new T.ConeGeometry(2.08, 0.85, 4).rotateY(PI / 4).scale(1, 1, 0.753),
+  roof,
+  -1,
+  4.26,
+  -2.06,
+)
 box(-1, 0.68, -2.22, 1.98, 1.36, 1.68, trim)
 for (let j = 0; j < 8; j++) {
   let h = (j + 1) * 0.17,
@@ -602,8 +644,8 @@ for (let s of [-1, 1]) {
 }
 block(-1.06, 6.8, 0.5, 0.5)
 block(-5.98, 1.2, 1, 13)
-block(-2.54, -0.09, 0.42, 0.42)
-rod(V(-2.54, -0.15, -0.09), V(-2.54, 2, -0.09), 0.12, bark)
+block(-2.74, -0.09, 0.42, 0.42)
+rod(V(-2.74, -0.15, -0.09), V(-2.74, 2, -0.09), 0.12, bark)
 export const animateGarden = landscape(scene, slope, rod, bark, texture)
 for (let i of [-24, 6, 34, -42, 66]) {
   let z = street(i) - 5.91,
@@ -800,6 +842,7 @@ for (let x of [-4.8, -1.96, 4.73])
   for (let y of [1.1, 2.45, 4.13])
     box(x, y, x < 0 ? -2.91 : 0.23, 0.14, 0.055, 0.13, trim)
 bake(scene)
+const neighborhood = scene.children.filter((o) => o.isMesh)
 export const rain = rainSystem(scene, road, drive, street, slope)
 export function weather(setting) {
   daylight(setting !== 1)
@@ -816,61 +859,49 @@ export function weather(setting) {
     litPane.emissiveIntensity = 2.55
   }
 }
-// Living room, dining area and kitchen
-room.background = new T.Color(0xdfefff)
-room.add(new T.HemisphereLight(0xfff2df, 0xffc38b, 0.57))
+// The lounge is a local coordinate frame in the same world as the street.
+room.rotation.y = -Math.PI / 2
+room.position.set(-0.12, 2.72, -4.55)
+const insideStart = scene.children.length
+scene.add(room)
 function light(x, y, z, color, power, d) {
-  let l = new T.PointLight(color, power, d)
+  const l = new T.PointLight(color, power, d)
   l.position.set(x, y, z)
   room.add(l)
 }
-light(2, 2.2, -1, 0xffedcc, 3, 8)
-light(-3, 2, 2, 0xffefd6, 14, 7)
 const linen = tex('leather_white', 0xffe6ca, 1.2),
   gold = 0xb38845,
   walnut = 0x69452b,
   ivory = 0xf7eddf
-box(0, -0.07, 0, 10, 0.14, 10, wood)
-box(0, 3, 0, 10, 0.1, 10, ivory)
-for (let s of [-1, 1]) {
-  box(5 * s, 1.49, 0, 0.13, 3, 10, ivory)
-  box(0, 1.49, 5 * s, 10, 3, 0.13, ivory)
-  box(4.9 * s, 0.09, 0, 0.09, 0.18, 10, white)
-  box(0, 0.09, 4.9 * s, 10, 0.18, 0.09, white)
-}
-for (let x of [-3, 0, 3])
-  for (let z of [-3, 0, 3])
-    rod(
-      V(x, 2.91, z),
-      V(x, 2.96, z),
-      0.085,
-      new T.MeshBasicMaterial({ color: white }),
-    )
-const glow = new T.MeshBasicMaterial({ color: 0xfff9e5 })
-for (let z of [-3, -1.28, 0.44, 2.16]) {
-  box(4.85, 1.65, z, 0.2, 2.16, 1.69, white)
-  box(4.73, 1.65, z, 0.05, 1.93, 1.52, glow)
-  for (let i = 0; i < 11; i++)
-    box(4.68, 2.56 - 0.145 * i, z, 0.03, 0.097, 1.52, 0xcecbc3)
-}
-light(4.24, 1.5, 0, 0xfff9e9, 3, 5)
-const sunlight = new T.DirectionalLight(0xffddb0, 2.9)
-sunlight.position.set(4.64, 2.6, 1.5)
-sunlight.target.position.set(1.2, 0.8, -0.9)
-sunlight.castShadow = true
-sunlight.shadow.mapSize.set(2048, 2048)
-Object.assign(sunlight.shadow.camera, {
-  left: -6,
-  right: 6,
-  bottom: -6,
-  top: 6,
-  near: 0.01,
-  far: 16,
+const sprays = texture('foliage.webp')
+sprays.repeat.set(0.482, 0.482)
+sprays.offset.set(0.009, 0.009)
+const [fridge, oven, boards, brocade] = sheet('assets/kitchen.webp')
+const [runner, quilt, marble, closet] = sheet('assets/textiles.webp')
+export const home = buildHome({
+  scene,
+  sprays,
+  box,
+  rod,
+  put,
+  mat,
+  bake,
+  rand,
+  contact,
+  fridge,
+  oven,
+  boards,
+  brocade,
+  runner,
+  quilt,
+  marble,
+  closet,
+  carving,
+  linen,
+  bark,
+  glass,
+  obstacles,
 })
-sunlight.shadow.bias = -0.00025
-sunlight.shadow.normalBias = 0.012
-room.add(sunlight, sunlight.target)
-
 // Fit textured furnishings by their measured bounding boxes, with their feet on the floor.
 const models = new GLTFLoader()
 function furnish(name, placements) {
@@ -881,7 +912,20 @@ function furnish(name, placements) {
     model.traverse((o) => {
       if (!o.isMesh) return
       o.castShadow = o.receiveShadow = true
-      if (name === 'sofa_03') o.material.color.multiplyScalar(1.76)
+      if (name === 'sofa_03') {
+        o.material.color.multiplyScalar(2.2)
+        o.material.onBeforeCompile = (shader) => {
+          shader.uniforms.silk = { value: brocade }
+          shader.fragmentShader =
+            'uniform sampler2D silk;\n' +
+            shader.fragmentShader.replace(
+              '#include <map_fragment>',
+              `#include <map_fragment>
+          float b=dot(diffuseColor.rgb,vec3(.299,.587,.114));
+          diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.7,1.5,1.15),texture2D(silk,vMapUv*4.).rgb*clamp(1.34*b+.51,.0,1.45),smoothstep(.009,.18,b));`,
+            )
+        }
+      }
     })
     for (const [
       x,
@@ -904,53 +948,80 @@ function furnish(name, placements) {
   })
 }
 furnish('sofa_03', [
-  [4, 0, -1.36, -PI / 2, 1.18, 2.85, 1.13],
-  [1.9, 0, 1.19, PI, 1.12, 2.75, 1.11],
+  [3.78, 0, -2.48, -PI / 2, 1.12, 2.37, 1.05],
+  [1.42, 0, -0.93, PI, 1.12, 3.1, 1.09],
 ])
-block(4, -1.36, 1.01, 2.76, furniture)
-block(1.9, 1.19, 2.71, 1.05, furniture)
 furnish('potted_plant_02', [
-  [4.01, 0, -3.64, 0.23, 1.47],
+  [3.82, 0, -4.12, 0.23, 1.49],
   [-0.3, 0, -3.56, 1.4, 1.15],
-  [4.2, 0, 1.34, 3.13, 1.37],
+  [3.82, 0, -0.83, 3.13, 1.26],
 ])
 furnish('potted_plant_04', [
-  [3.47, 0, -3.16, 0, 0.66],
+  [3.36, 0, -3.68, 0, 0.66],
   [-0.95, 0, -3.86, 1, 0.58],
-  [-4.17, 1, 2.87, 0, 0.51],
+  [-9.86, 0.934, -1.36, 0, 0.48],
+  [-10.76, 1.104, -0.938, 1.6, 0.46],
+  [-6.83, 0.937, -1.192, 0, 0.354],
+  [-3.78, 0.826, -2.93, 1.5, 0.32],
   [2.61, 1.21, -4.45, 0, 0.45],
 ])
-box(
-  1.77,
-  0.032,
-  -1.37,
-  3.83,
-  0.057,
-  3.5,
-  mat(0xfff4ee, rug, { bumpMap: rug, bumpScale: 0.007 }),
-)
+const loungeRug = mat(0xfff4ee, rug, { bumpMap: rug, bumpScale: 0.007 })
+loungeRug.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <map_fragment>',
+    `#include <map_fragment>
+   vec3 wool=diffuseColor.rgb;
+   float dye=smoothstep(.04,.38,(wool.r-wool.b)/max(.05,wool.r));
+   diffuseColor.rgb=mix(wool,vec3(.2,.52,.7)*wool.r+vec3(.62,.52,.33)*wool.g,dye*.91);
+ `,
+  )
+}
+box(1.68, 0.016, -2.5, 3.46, 0.027, 2.89, loungeRug)
 const scroll = mat(0xffebd1, carving, { bumpMap: carving, bumpScale: 0.13 })
 for (let k = 0; k < 6; k++) {
   for (let s of [-1, 1])
     box(
       1.79 + (k - 2.5) * 0.25,
       0.48,
-      -1.38 + 0.501 * s,
+      -2.5 + 0.501 * s,
       0.25,
       0.14,
       0.017,
       scroll,
     )
 }
-block(1.79, -1.38, 1.44, 0.89, furniture)
-box(1.79, 0.49, -1.38, 1.58, 0.13, 1, walnut, 0, 0, 0, 0.055)
-box(1.79, 0.56, -1.38, 1.46, 0.026, 0.91, gold)
-box(1.79, 0.58, -1.38, 1.32, 0.017, 0.79, glass)
+box(1.79, 0.49, -2.5, 1.58, 0.13, 1, walnut, 0, 0, 0, 0.055)
+box(1.79, 0.56, -2.5, 1.46, 0.026, 0.91, gold)
+box(
+  1.79,
+  0.58,
+  -2.5,
+  1.32,
+  0.017,
+  0.79,
+  mat(0x859499, runner, { roughness: 0.15 }),
+)
+for (let end of [-1, 1]) {
+  for (let j = 0; j < 4; j++)
+    box(
+      1.79 + end * 0.79,
+      0.48,
+      -2.5 + (j - 1.5) * 0.24,
+      0.018,
+      0.14,
+      0.238,
+      scroll,
+      0,
+      PI / 2,
+    )
+  box(1.79 + end * 0.731, 0.582, -2.5, 0.115, 0.02, 0.96, scroll)
+  box(1.79, 0.582, -2.5 + end * 0.454, 1.362, 0.02, 0.109, scroll)
+}
 for (let s of [-1, 1])
   for (let t of [-1, 1])
     rod(
-      V(1.79 + 0.69 * s, 0.055, -1.38 + 0.4 * t),
-      V(1.79 + 0.6 * s, 0.48, -1.38 + 0.33 * t),
+      V(1.79 + 0.69 * s, 0.055, -2.5 + 0.4 * t),
+      V(1.79 + 0.6 * s, 0.48, -2.5 + 0.33 * t),
       0.04,
       gold,
       0.083,
@@ -959,7 +1030,7 @@ for (let j = 0; j < 3; j++)
   box(
     1.5,
     0.614 + j * 0.041,
-    -1.37,
+    -2.5,
     0.32,
     0.04,
     0.23,
@@ -977,17 +1048,10 @@ masonry.onBeforeCompile = (shader) => {
  diffuseColor.rgb=mix(vec3(gray),diffuseColor.rgb,.18)*1.4+.15;`,
   )
 }
-box(1.52, 1.5, -4.76, 2.97, 3, 0.36, masonry)
-box(1.3, 1.97, -4.5, 1.96, 1.12, 0.1, black)
-box(
-  1.3,
-  1.97,
-  -4.44,
-  1.88,
-  1.04,
-  0.03,
-  mat(0x222328, null, { roughness: 0.45 }),
-)
+box(1.52, 1.265, -4.76, 2.97, 2.53, 0.36, masonry)
+const screen = mat(0x191918, null, { metalness: 0.25, roughness: 0.105 })
+box(1.3, 1.91, -4.5, 1.96, 1.12, 0.1, black)
+box(1.3, 1.91, -4.44, 1.88, 1.04, 0.03, screen)
 box(1.3, 0.66, -4.52, 1.63, 1.21, 0.36, black)
 const flames = new T.MeshBasicMaterial({
   map: hearth,
@@ -1053,7 +1117,6 @@ for (let i = 0; i < 4; i++)
     rod(V(x, y, -4.46), V(x, y, z), r, bark)
     rod(V(x, y, z), V(x, y, z + 0.012), r * 0.94, endGrain)
   }
-block(1.5, -4.61, 3, 1, furniture)
 for (let x of [-0.48, 3.28]) {
   rod(V(x, 0, -4), V(x, 1.26, -4), 0.027, gold)
   rod(V(x, 0.01, -4), V(x, 0.075, -4), 0.21, gold)
@@ -1064,7 +1127,7 @@ for (let x of [-0.48, 3.28]) {
     new T.MeshBasicMaterial({ color: 0xffba68 }),
     0.127,
   )
-  light(x, 1.1, -3.84, 0xff9b45, 4.5, 2.4)
+  light(x, 1.1, -3.84, 0xffad61, 1.7, 2.4)
 }
 box(-1.88, 0.67, -4.55, 1.75, 1.34, 0.56, steel)
 box(-1.88, 0.751, -4.15, 1.74, 0.115, 0.42, black)
@@ -1111,39 +1174,12 @@ for (let i of [-1, 1]) {
     )
 }
 
-block(-1.88, -4, 1.8, 1.6, furniture)
 rod(V(-1.88, 2.07, -4.91), V(-1.88, 2.07, -4.78), 0.35, gold)
-for (let i = 0; i < 10; i++) {
-  let z = -1.9 + i * 0.65
-  box(-4.55, 0.47, z, 0.8, 0.93, 0.64, cream)
-  box(-4.55, 0.972, z, 0.93, 0.07, 0.65, white)
-  box(-4.55, 2.34, z, 0.8, 1.17, 0.64, cream)
-  for (let y of [0.72, 1.97]) box(-4.132, y, z - 0.2, 0.05, 0.19, 0.03, steel)
-}
-block(-4.56, 1, 0.9, 6.75, furniture)
-rod(V(-1.15, 0.05, 2.48), V(-1.15, 0.83, 2.48), 0.35, gold)
-rod(V(-1.15, 0.81, 2.48), V(-1.15, 0.88, 2.48), 1.2, glass)
-block(-1.15, 2.48, 2.23, 2.23, furniture)
-for (let i = 0; i < 6; i++) {
-  let a = (i * PI) / 3
-  const at = (d, y) => V(-1.15 + Math.sin(a) * d, y, 2.48 + Math.cos(a) * d)
-  rod(at(0.85, 0.89), at(0.85, 0.916), 0.17, white)
-  box(...at(1.41, 0.51).toArray(), 0.54, 0.14, 0.57, linen, 0, a, 0, 0.07)
-  box(...at(1.64, 0.78).toArray(), 0.55, 0.72, 0.15, linen, 0, a, 0, 0.07)
-  rod(at(1.41, 0), at(1.41, 0.48), 0.083, gold)
-}
-contact(1.77, -1.38, 2.6, 1.6, 0.078)
-contact(1.91, 1.17, 4.7, 2, 0.032)
-contact(4, -1.36, 2, 4.5, 0.023)
-contact(-1.8, -4, 3.2, 2.8, 0.01)
+contact(1.77, -2.5, 2.52, 1.7, 0.036)
+contact(1.42, -0.93, 4.1, 2, 0.042)
+contact(3.78, -2.48, 2, 4, 0.042)
+contact(-1.8, -4, 3.2, 2.8, 0.012)
 contact(1.58, -4.4, 5, 2.5, 0.01)
-contact(-1.15, 2.48, 4, 4, 0.02)
-for (let [x, z] of [
-  [4.06, -3.66],
-  [-0.24, -3.73],
-  [4.15, 1.35],
-])
-  contact(x, z, 1.1, 1, 0.01)
 for (let i = 0; i < 12; i++) {
   let a = (i * PI) / 6
   box(
@@ -1162,10 +1198,10 @@ for (let i = 0; i < 12; i++) {
 box(-1.83, 2.12, -4.742, 0.018, 0.21, 0.014, black, 0, 0, -0.8)
 box(-1.97, 2.1, -4.74, 0.018, 0.19, 0.014, black, 0, 0, 1.29)
 // Fruit bowl, cup, picture rail, sofa trim and accessories
-rod(V(2.08, 0.59, -1.47), V(2.08, 0.676, -1.47), 0.087, cream, 0.191)
+rod(V(2.08, 0.59, -2.59), V(2.08, 0.676, -2.59), 0.087, cream, 0.191)
 for (let j = 0; j < 6; j++) {
   let x = 2.08 + 0.105 * Math.cos(j * 1.26),
-    z = -1.47 + 0.104 * Math.sin(j * 1.26)
+    z = -2.59 + 0.104 * Math.sin(j * 1.26)
   put(
     new T.SphereGeometry(0.063, 16, 10),
     [0xb32916, 0xea9122, 0x8b9c36][j % 3],
@@ -1174,14 +1210,26 @@ for (let j = 0; j < 6; j++) {
     z,
   )
 }
-rod(V(1.83, 0.595, -1.119), V(1.83, 0.731, -1.119), 0.047, white, 0.056)
-rod(V(1.83, 0.729, -1.119), V(1.83, 0.733, -1.119), 0.049, walnut)
-put(new T.TorusGeometry(0.04, 0.009, 8, 16), cream, 1.888, 0.672, -1.119)
-for (let j = 0; j < 7; j++) {
-  box(-4.085, 0.64, -0.96 + j * 0.635, 0.024, 0.21, 0.024, 0x837867)
-  box(-4.085, 2.04, -0.96 + j * 0.635, 0.024, 0.21, 0.024, 0x837867)
-}
-box(-4.08, 1.18, 1, 0.35, 0.38, 0.57, 0x656266, 0, 0, 0, 0.056)
-for (let j = 0; j < 4; j++)
-  box(-4.06, 1.367, 0.806 + j * 0.122, 0.24, 0.012, 0.054, black)
+rod(V(1.83, 0.595, -2.239), V(1.83, 0.731, -2.239), 0.047, white, 0.056)
+rod(V(1.83, 0.729, -2.239), V(1.83, 0.733, -2.239), 0.049, walnut)
+put(new T.TorusGeometry(0.04, 0.009, 8, 16), cream, 1.888, 0.672, -2.239)
 bake(room)
+
+// Opaque windows and the stair enclosure hide the neighbourhood upstairs.
+// Keep the light set fixed so the threshold never triggers shader compilation.
+for (const child of [...room.children]) if (child.isLight) scene.attach(child)
+const interiors = scene.children
+  .slice(insideStart)
+  .filter((o) => o !== home.entrance && !o.isLight)
+export function visibility(p, mode, refreshShadows) {
+  const enclosed =
+    mode === 'inside' && (p.z < -6.93 || p.x > 0.08 || p.x < -2.64)
+  const showInterior =
+    refreshShadows ||
+    mode === 'inside' ||
+    mode === 'fly' ||
+    Math.hypot(p.x + 1, p.z + 3.1) < 6
+  for (const obj of neighborhood) obj.visible = refreshShadows || !enclosed
+  for (const obj of interiors) obj.visible = showInterior
+  rain.shelter(enclosed)
+}

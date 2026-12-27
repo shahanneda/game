@@ -1,4 +1,4 @@
-import { lens } from './optics.js'
+import { lens } from './optics.js?v=3'
 
 import * as T from './three.module.min.js'
 import {
@@ -8,14 +8,14 @@ import {
   flicker,
   reflections,
   scene,
-  room,
+  home,
+  visibility,
   obstacles,
-  furniture,
   slope,
   V,
   rim,
   PI,
-} from './world.js?v=2'
+} from './world.js?v=3'
 const $ = (s) => document.querySelector(s),
   view = $('#view'),
   action = $('#action'),
@@ -87,7 +87,8 @@ function downloadPhoto() {
 }
 const keys = {},
   joy = { x: 0, y: 0 }
-let mode,
+let followSteps = false,
+  mode,
   yaw,
   pitch,
   playing = false,
@@ -100,8 +101,7 @@ let mode,
   start,
   progress,
   target,
-  until = 0,
-  near = false
+  until = 0
 function say(label, sec = 2) {
   $('#toast').textContent = label
   until = performance.now() + sec * 1000
@@ -114,40 +114,47 @@ function face(v) {
   yaw = Math.atan2(-dir.x, -dir.z)
   pitch = Math.asin(dir.y)
 }
-function choose(m) {
-  mode = m
-  dirty = true
+function setMode(m) {
+  mode = m === 'street' ? 'walk' : m
   showOptions(false)
   charging = flight = playing = false
   ball.visible = false
   meter.style.display = 'none'
-  near = false
-  for (let k of ['walk', 'fly', 'inside'])
+  for (let k of ['street', 'walk', 'fly', 'inside'])
     $('#' + k).classList.toggle('on', m === k)
   $('#height').style.display = m === 'fly' ? 'flex' : 'none'
   $('#score').style.display = 'none'
   $('#sky').hidden = m === 'inside'
-  if (m === 'walk') {
-    say('')
-    stats()
+  action.hidden = false
+  label(
+    mode === 'inside' ? 'Play piano' : mode === 'fly' ? 'Land' : 'Play hoops',
+  )
+  say('')
+}
+function choose(m) {
+  setMode(m)
+  followSteps = m === 'walk'
+  if (m === 'street') {
     p.set(-9.15, 1.47, 12.25)
     face(V(0.04, 2.26, 1))
-    label('Play hoops')
+  }
+  if (m === 'walk') {
+    p.set(-1, 1.62, 5.15)
+    face(V(-1, 2.8, -3.1))
   }
   if (m === 'fly') {
     p.set(-13, 15, 26)
     face(V(0, 1, 1))
-    label('Land')
     say('Space ↑   ·   C ↓')
   }
   if (m === 'inside') {
-    p.set(-0.12, 1.55, 1.06)
-    face(V(1.58, 1.1, -3.68))
-    label('Play piano')
+    p.set(1.18, 4.3, -6.92)
+    face(V(2.66, 3.74, -2.85))
     say('Living room  ·  1–8 to play')
   }
 }
-for (let k of ['walk', 'fly', 'inside']) $('#' + k).onclick = () => choose(k)
+for (let k of ['street', 'walk', 'fly', 'inside'])
+  $('#' + k).onclick = () => choose(k)
 let ctx
 function tone(f, d = 0.35, g = 0.085) {
   ctx ??= new AudioContext()
@@ -194,13 +201,14 @@ let time = 0,
   goal,
   scored
 function interact() {
+  if (action.hidden) return
+  followSteps = false
   if (mode === 'fly') return choose('walk')
   if (mode === 'inside')
     return [0, 2, 4, 7, 6, 4, 2, 0].forEach((n, i) =>
       setTimeout(() => tone(notes[n], 1), i * 190),
     )
   if (!playing) {
-    if (near) return choose('inside')
     playing = true
     $('#score').style.display = 'block'
     made = attempts = streak = 0
@@ -310,7 +318,7 @@ onkeydown = (e) => {
   if (e.code === 'KeyE' || (e.code === 'Space' && playing)) interact()
   if (e.code === 'Escape') showOptions(false)
   if (e.code === 'KeyP') savePhoto = true
-  if (e.code === 'KeyR') choose('walk')
+  if (e.code === 'KeyR') choose('street')
   if (e.code === 'KeyH') document.body.classList.toggle('hidden')
   if (e.key === '?') help.showModal()
   if (mode === 'inside' && notes[+e.key - 1]) tone(notes[+e.key - 1], 1)
@@ -333,6 +341,7 @@ view.onpointerdown = (e) => {
 view.onpointermove = (e) => {
   if (!view.hasPointerCapture(e.pointerId)) return
   yaw -= (e.clientX - lastX) * 0.004
+  if (Math.abs(e.clientY - lastY) > 1) followSteps = false
   pitch -= (e.clientY - lastY) * 0.004
   lastX = e.clientX
   lastY = e.clientY
@@ -373,6 +382,11 @@ function move(dt) {
   let inside = mode === 'inside',
     fly = mode === 'fly'
   yaw += axis('ArrowLeft', 'ArrowRight') * dt * 1.8
+  if (keys.ArrowUp || keys.ArrowDown) followSteps = false
+  if (followSteps) {
+    const stepPitch = 0.142 - 0.25 * T.MathUtils.smoothstep(-p.z, 4.4, 7)
+    pitch = T.MathUtils.damp(pitch, stepPitch, 9, dt)
+  }
   pitch = T.MathUtils.clamp(
     pitch + axis('ArrowUp', 'ArrowDown') * dt * 1.5,
     -1.51,
@@ -386,21 +400,29 @@ function move(dt) {
     .applyAxisAngle(V(0, 1, 0), yaw)
     .multiplyScalar(speed)
   function allowed(x, z) {
-    if (inside && Math.max(Math.abs(x), Math.abs(z)) > 4.58) return false
-    if (
-      !inside &&
-      (Math.abs(x) > (fly ? 111 : 79) || Math.abs(z - 13) > (fly ? 107 : 40))
-    )
+    if (Math.abs(x) > (fly ? 111 : 79) || Math.abs(z - 13) > (fly ? 107 : 40))
       return false
     if (fly) return true
     if (playing && (Math.hypot(x - rim.x, z - rim.z) > 8 || x > 2.55))
       return false
-    return !(inside ? furniture : obstacles).some(
-      ([a, b, c, d]) => x > a && x < b && z > c && z < d,
-    )
+    return !obstacles.some(([a, b, c, d]) => x > a && x < b && z > c && z < d)
   }
-  if (allowed(p.x + v.x, p.z)) p.x += v.x
-  if (allowed(p.x, p.z + v.z)) p.z += v.z
+  const steps = Math.ceil(v.length() / 0.055)
+  for (let i = 0; i < steps; i++) {
+    let dx = v.x / steps,
+      dz = v.z / steps
+    // Steer gently towards the middle of the door when moving along the steps.
+    if (
+      !fly &&
+      Math.abs(p.x + 1) < 0.85 &&
+      p.z < 1.06 &&
+      p.z > -4.42 &&
+      Math.abs(dx) < 0.24 * Math.abs(dz)
+    )
+      dx -= (p.x + 1) * Math.abs(dz) * 1.8
+    if (allowed(p.x + dx, p.z)) p.x += dx
+    if (allowed(p.x, p.z + dz)) p.z += dz
+  }
   if (fly)
     p.y = T.MathUtils.clamp(
       p.y + axis('Space', 'KeyC') * speed,
@@ -408,18 +430,24 @@ function move(dt) {
       66,
     )
   else {
-    let stairs = p.x > -2 && p.x < 0 && p.z < 1.06 && p.z > -3.1
-    p.y = inside
-      ? 1.55
-      : 1.65 +
-        (stairs ? Math.min(1.36, (1.06 - p.z) * 0.56) : slope(p.x) + 0.087)
-    if (!inside && !playing) {
-      let door = stairs && p.z < -0.7
-      if (near !== door) {
-        near = door
-        label(near ? 'Enter home' : 'Play hoops')
-      }
-    }
+    const floor = home.ground(p.x, p.z, slope(p.x) + 0.087)
+    p.y = floor + 1.58
+    const indoors = home.contains(p.x, p.z)
+    const porch = p.x > -2 && p.x < 0 && p.z < 1.06 && p.z > -3.11
+    if (indoors !== inside || (porch && playing))
+      setMode(indoors ? 'inside' : 'walk')
+    if (followSteps && p.z < -7.36) followSteps = false
+    action.hidden = indoors ? p.x < 0.04 || p.z < -9.9 : porch
+  }
+  // Adjust the lens over the length of the stairs, independently of door state.
+  const blend = fly
+    ? 0
+    : T.MathUtils.smoothstep(p.y, 1.9, 4.3) *
+      T.MathUtils.smoothstep(-p.z, 0.7, 4.7)
+  const fov = camera.aspect < 1 ? 78 + 5 * blend : 56 + 10 * blend
+  if (Math.abs(camera.fov - fov) > 0.001) {
+    camera.fov = fov
+    camera.updateProjectionMatrix()
   }
 }
 let last = performance.now()
@@ -428,6 +456,7 @@ function frame(t) {
   last = t
   if (!help.open) {
     move(dt)
+    home.tick(dt, p.x, p.z)
     shoot(dt, t)
   }
   if (t > until) $('#toast').textContent = ''
@@ -437,7 +466,8 @@ function frame(t) {
     rain.tick(t * 0.001)
     animateGarden(t * 0.001)
     flicker(t * 0.001)
-    render(mode === 'inside' ? room : scene)
+    visibility(p, mode, renderer.shadowMap.needsUpdate)
+    render(scene, mode === 'inside')
     if (savePhoto) {
       downloadPhoto()
       savePhoto = false

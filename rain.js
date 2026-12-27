@@ -40,7 +40,9 @@ export function rainSystem(scene, road, drive, street, slope) {
  p=mod(p-cameraPosition+vec3(18.,6.,18.),vec3(36.,16.,36.))-vec3(18.,6.,18.);
  p.y+=streak;p.x-=streak*.1;
  opacity=.24*(1.-smoothstep(1.,17.,length(p)))*smoothstep(0.,.6,length(p));
- gl_Position=projectionMatrix*modelViewMatrix*vec4(cameraPosition+p,1.);
+ vec3 w=cameraPosition+p;
+ if(w.y<5.7 && w.x>-4.95 && w.x<4.95 && w.z>-16.3 && (w.z<-3.0||(w.x>0.&&w.z<.02)||(w.x>-2.2&&w.z< -1.)))opacity=0.;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(w,1.);
  }`,
       fragmentShader: `varying float opacity;void main(){gl_FragColor=vec4(.64,.78,.97,opacity);}`,
     }),
@@ -147,12 +149,17 @@ export function rainSystem(scene, road, drive, street, slope) {
   scene.add(drops, puddle)
   const baseRoad = road.color.clone(),
     baseDrive = drive.color.clone()
+  let raining = false
   drops.visible = puddle.visible = false
   return {
     tick(t) {
       time.value = t
     },
+    shelter(inside) {
+      drops.visible = puddle.visible = raining && !inside
+    },
     toggle(enabled) {
+      raining = enabled
       drops.visible = enabled
       puddle.visible = enabled
       road.color.copy(baseRoad).multiplyScalar(enabled ? 0.36 : 1)

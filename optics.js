@@ -48,7 +48,7 @@ export function lens(renderer, scene, camera) {
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), material)
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
   ortho.position.z = 1
-  return (s) => {
+  return (s, inside) => {
     renderer.getDrawingBufferSize(size)
     if (buffer.width !== size.x || buffer.height !== size.y) {
       buffer.setSize(size.x, size.y)
@@ -56,7 +56,7 @@ export function lens(renderer, scene, camera) {
     }
     material.uniforms.resolution.value.set(1 / size.x, 1 / size.y)
     ao.scene = s
-    ao.configuration.aoRadius = s === scene ? 1.6 : 0.63
+    ao.configuration.aoRadius = inside ? 0.63 : 1.6
     ao.render(renderer, buffer)
     renderer.setRenderTarget(null)
     renderer.render(quad, ortho)
