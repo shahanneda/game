@@ -1,4 +1,4 @@
-import { lens } from './optics.js?v=3'
+import { lens } from './optics.js?v=4'
 
 import * as T from './three.module.min.js'
 import {
@@ -15,7 +15,7 @@ import {
   V,
   rim,
   PI,
-} from './world.js?v=3'
+} from './world.js?v=4'
 const $ = (s) => document.querySelector(s),
   view = $('#view'),
   action = $('#action'),
@@ -115,16 +115,16 @@ function face(v) {
   pitch = Math.asin(dir.y)
 }
 function setMode(m) {
-  mode = m === 'street' ? 'walk' : m
+  mode = m === 'street' ? 'walk' : m === 'rooms' ? 'inside' : m
   showOptions(false)
   charging = flight = playing = false
   ball.visible = false
   meter.style.display = 'none'
-  for (let k of ['street', 'walk', 'fly', 'inside'])
+  for (let k of ['street', 'walk', 'fly', 'inside', 'rooms'])
     $('#' + k).classList.toggle('on', m === k)
   $('#height').style.display = m === 'fly' ? 'flex' : 'none'
   $('#score').style.display = 'none'
-  $('#sky').hidden = m === 'inside'
+  $('#sky').hidden = mode === 'inside'
   action.hidden = false
   label(
     mode === 'inside' ? 'Play piano' : mode === 'fly' ? 'Land' : 'Play hoops',
@@ -147,13 +147,17 @@ function choose(m) {
     face(V(0, 1, 1))
     say('Space ↑   ·   C ↓')
   }
+  if (m === 'rooms') {
+    p.set(-3.29, 4.3, -7.446)
+    face(V(-3.915, 3.631, -4.481))
+  }
   if (m === 'inside') {
     p.set(1.18, 4.3, -6.92)
     face(V(2.66, 3.74, -2.85))
     say('Living room  ·  1–8 to play')
   }
 }
-for (let k of ['street', 'walk', 'fly', 'inside'])
+for (let k of ['street', 'walk', 'fly', 'inside', 'rooms'])
   $('#' + k).onclick = () => choose(k)
 let ctx
 function tone(f, d = 0.35, g = 0.085) {
@@ -318,6 +322,7 @@ onkeydown = (e) => {
   if (e.code === 'KeyE' || (e.code === 'Space' && playing)) interact()
   if (e.code === 'Escape') showOptions(false)
   if (e.code === 'KeyP') savePhoto = true
+  if (e.code === 'KeyB') choose('rooms')
   if (e.code === 'KeyR') choose('street')
   if (e.code === 'KeyH') document.body.classList.toggle('hidden')
   if (e.key === '?') help.showModal()
@@ -437,6 +442,11 @@ function move(dt) {
     if (indoors !== inside || (porch && playing))
       setMode(indoors ? 'inside' : 'walk')
     if (followSteps && p.z < -7.36) followSteps = false
+    const inWing = indoors && (p.x < -2.635 || (p.x < 0.325 && p.z < -8.185))
+    if (indoors) {
+      $('#rooms').classList.toggle('on', inWing)
+      $('#inside').classList.toggle('on', !inWing)
+    }
     action.hidden = indoors ? p.x < 0.04 || p.z < -9.9 : porch
   }
   // Adjust the lens over the length of the stairs, independently of door state.

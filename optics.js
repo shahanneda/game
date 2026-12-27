@@ -11,10 +11,10 @@ export function lens(renderer, scene, camera) {
     halfRes: true,
     aoRadius: 1.2,
     distanceFalloff: 0.72,
-    intensity: 3.6,
+    intensity: 3.1,
     denoiseRadius: 6,
     denoiseIterations: 2,
-    aoSamples: 12,
+    aoSamples: 16,
     transparencyAware: false,
   })
   const buffer = new T.WebGLRenderTarget(size.x, size.y, {
@@ -56,7 +56,7 @@ export function lens(renderer, scene, camera) {
     }
     material.uniforms.resolution.value.set(1 / size.x, 1 / size.y)
     ao.scene = s
-    ao.configuration.aoRadius = inside ? 0.63 : 1.6
+    ao.configuration.aoRadius = inside ? 0.49 : 1.6
     ao.render(renderer, buffer)
     renderer.setRenderTarget(null)
     renderer.render(quad, ortho)

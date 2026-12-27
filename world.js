@@ -1,6 +1,6 @@
-import { buildHome } from './home.js?v=3'
+import { buildHome } from './home.js?v=4'
 import { GLTFLoader } from './loader.min.js'
-import { rainSystem } from './rain.js?v=3'
+import { rainSystem } from './rain.js?v=4'
 import { landscape } from './garden.js?v=3'
 import * as T from './three.module.min.js'
 import { mergeGeometries } from './BufferGeometryUtils.js'
@@ -346,7 +346,7 @@ for (let i = 0; i < 300; i++) {
     z = (i % 2 ? 1 : -1) * (30 + rand() * 93) + 10
   tree(x, z, 7 + rand() * 17, rand() < 0.7 ? 2 : 1, 6 + rand() * 8)
 }
-function gable(x, y, z, w, d, h, m, side = false) {
+function gable(x, y, z, w, d, h, m, side = false, meetsGarage = false) {
   const shape = new T.Shape()
   shape.moveTo(-w / 2, 0)
   shape.lineTo(w / 2, 0)
@@ -359,11 +359,11 @@ function gable(x, y, z, w, d, h, m, side = false) {
     len = Math.hypot(h, w / 2) + 0.47
   for (let s of [-1, 1]) {
     const offset = (s * len * Math.cos(a)) / 2
-    if (side && x === 0 && s === 1) {
+    if (meetsGarage && s === 1) {
       // Stop the overhang where the front gable meets the main roof.
-      const width = d / 2 + 0.53
+      const width = d / 2 + 0.53 - x
       box(
-        -d / 4 - 0.145,
+        -d / 4 - 0.145 + x / 2,
         y + h - (len * Math.sin(a)) / 2,
         z + offset,
         width,
@@ -373,10 +373,10 @@ function gable(x, y, z, w, d, h, m, side = false) {
         a * s,
       )
       box(
-        d / 4,
+        d / 4 + x / 2,
         y + h - ((len - 0.61) * Math.sin(a)) / 2,
         z + offset - 0.305 * Math.cos(a),
-        d / 2,
+        d / 2 + x,
         0.16,
         len - 0.61,
         roof,
@@ -553,14 +553,14 @@ for (let [x, z, w, d, e] of lots) {
 }
 // Split-level home
 const outer = clapboard(0xfffaf4)
-box(0, 2.34, -16.13, 9.8, 5.9, 0.14, outer)
+box(-0.28, 2.34, -16.13, 10.36, 5.9, 0.14, outer)
 for (const side of [-1, 1])
-  box(4.84 * side, 2.34, -9.65, 0.12, 5.9, 13.1, outer)
-box(-3.37, 2.34, -3.16, 3.06, 5.9, 0.12, outer)
+  box(side === 1 ? 4.84 : -5.4, 2.34, -9.65, 0.12, 5.9, 13.1, outer)
+box(-3.65, 2.34, -3.16, 3.62, 5.9, 0.12, outer)
 box(-0.045, 2.34, -3.16, 0.31, 5.9, 0.12, outer)
 box(-1.02, 0.415, -3.16, 1.65, 1.88, 0.12, outer)
 box(-1.02, 4.445, -3.16, 1.65, 1.69, 0.12, outer)
-gable(0, 5.29, -9.65, 13.1, 9.8, 2.38, cream, true)
+gable(-0.28, 5.29, -9.65, 13.1, 10.36, 2.38, cream, true, true)
 box(2.45, 1.32, -1.6, 4.7, 2.64, 3.2, outer)
 box(2.45, 3.97, -0.055, 4.7, 2.64, 0.11, outer)
 for (const x of [0.16, 4.74]) box(x, 3.97, -1.6, 0.12, 2.64, 3.2, outer)
@@ -568,15 +568,15 @@ gable(2.45, 5.29, -2.05, 4.7, 4.76, 1.31, cream)
 const siding = 0xd1c8b9
 for (let j = 0; j < 35; j++) {
   let y = 0.13 + j * 0.148
-  if (y < 1.34 || y > 3.61) box(-2.4, y, -3.09, 5, 0.023, 0.048, siding)
+  if (y < 1.34 || y > 3.61) box(-2.68, y, -3.09, 5.56, 0.023, 0.048, siding)
   box(2.45, y, 0.016, 4.7, 0.022, 0.045, siding)
-  box(-4.92, y, -9.65, 0.055, 0.024, 13.1, siding)
+  box(-5.48, y, -9.65, 0.055, 0.024, 13.1, siding)
   box(4.92, y, -8.1, 0.055, 0.024, 16.2, siding)
   if (y > 2.6) box(0.084, y, -1.54, 0.05, 0.025, 3.1, siding)
   if (j < 8)
     box(2.45, 5.33 + j * 0.14, 0.35, 4.55 - j * 0.49, 0.03, 0.05, siding)
 }
-for (let x of [-4.88, 0.12, 4.79])
+for (let x of [-5.44, 0.12, 4.79])
   box(x, 2.65, x < 0 ? -3.02 : 0.06, 0.12, 5.33, 0.12, cream)
 box(4.95, 3.55, -2.55, 0.85, 7.3, 1.12, cream)
 box(4.95, 7.2, -2.55, 1, 0.19, 1.24, trim)
@@ -590,10 +590,10 @@ for (let s of [-1, 1]) {
   box(2.45 + s * 1.61, 4.14, 0.49, 0.48, 1.94, 0.15, white, 0, s * 0.84)
   box(2.45 + s * 1.68, 4.14, 0.55, 0.34, 1.75, 0.06, pane, 0, s * 0.84)
 }
-windowAt(-3.32, 4.09, -2.98, 1.76, 1.42)
+windowAt(-3.73, 4.09, -2.98, 1.76, 1.42)
 windowAt(-3.32, 1.25, -2.98, 1.72, 0.98)
-for (let x of [-4.94, 4.94])
-  for (let z of [-6, -11]) {
+for (let x of [-5.5, 4.94])
+  for (let z of [-6, x < 0 ? -9.8 : -11]) {
     box(x, 4, z, 0.15, 1.38, 1.17, white)
     box(x * 1.018, 4, z, 0.04, 1.22, 1.02, glass)
   }
@@ -778,7 +778,7 @@ contact(-3, -2.87, 5, 3)
 contact(5.5, 3.56, 2, 1.8)
 for (let i of [-13, -12.2, 6.5, 7.3, 29, -27])
   contact(i, street(i) - 4, 1.17, 1.15)
-for (let x of [-4.8, 4.72]) {
+for (let x of [-5.36, 4.72]) {
   let z = x < 0 ? -2.92 : 0.24
   rod(V(x, 0, z), V(x, 5.36, z), 0.049, trim)
 }
@@ -838,7 +838,7 @@ for (let s of [-1, 1]) {
   box(2.45 + s * 1.12, 2.93, 0.34, 0.14, 0.22, 0.58, trim, 0.24)
 }
 box(-2.6, 5.155, -2.68, 5.4, 0.139, 0.176, 0x63594e)
-for (let x of [-4.8, -1.96, 4.73])
+for (let x of [-5.36, -1.96, 4.73])
   for (let y of [1.1, 2.45, 4.13])
     box(x, y, x < 0 ? -2.91 : 0.23, 0.14, 0.055, 0.13, trim)
 bake(scene)
@@ -881,6 +881,7 @@ const [runner, quilt, marble, closet] = sheet('assets/textiles.webp')
 export const home = buildHome({
   scene,
   sprays,
+  fabrics: sheet('assets/bedrooms.webp'),
   box,
   rod,
   put,
@@ -922,7 +923,7 @@ function furnish(name, placements) {
               '#include <map_fragment>',
               `#include <map_fragment>
           float b=dot(diffuseColor.rgb,vec3(.299,.587,.114));
-          diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.7,1.5,1.15),texture2D(silk,vMapUv*4.).rgb*clamp(1.34*b+.51,.0,1.45),smoothstep(.009,.18,b));`,
+          diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.7,1.5,1.15),texture2D(silk,vMapUv*4.).rgb*clamp(1.23*b+.682,.0,1.45),smoothstep(.003,.13,b));`,
             )
         }
       }
@@ -1231,5 +1232,12 @@ export function visibility(p, mode, refreshShadows) {
     Math.hypot(p.x + 1, p.z + 3.1) < 6
   for (const obj of neighborhood) obj.visible = refreshShadows || !enclosed
   for (const obj of interiors) obj.visible = showInterior
+  // Allow one reflection pass only in the immediate vicinity of a vanity.
+  for (const mirror of home.mirrors)
+    mirror.visible =
+      mode === 'inside' &&
+      p.x < 0.1 &&
+      p.x > -2.49 &&
+      Math.abs(p.z - mirror.position.z) < 1.75
   rain.shelter(enclosed)
 }

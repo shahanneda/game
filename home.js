@@ -1,3 +1,4 @@
+import { buildWing } from './bedrooms.js?v=4'
 import * as T from './three.module.min.js'
 
 // Floor plan coordinates are metres right, back and up from the main floor.
@@ -5,6 +6,7 @@ import * as T from './three.module.min.js'
 export function buildHome({
   scene,
   sprays,
+  fabrics,
   box,
   rod,
   put,
@@ -96,20 +98,20 @@ export function buildHome({
   }
   // A hollow shell, including a proper stairwell cutout instead of a floor across the stairs.
   slab(0.22, 4.79, 0.1, 3.19, -0.11, 0, floor)
-  slab(-4.8, -2.58, 3.18, 6.78, -0.13, 0, floor)
+  slab(-5.36, -2.58, 3.18, 6.78, -0.13, 0, floor)
   slab(-0.12, 4.8, 3.18, 6.78, -0.13, 0, floor)
-  slab(-4.8, 4.8, 6.78, 16.07, -0.13, 0, floor)
-  slab(-4.8, 4.8, 3.14, 16.08, H, H + 0.07, paint)
+  slab(-5.36, 4.8, 6.78, 16.07, -0.13, 0, floor)
+  slab(-5.36, 4.8, 3.14, 16.08, H, H + 0.07, paint)
   slab(0.18, 4.78, 0.09, 3.16, H, H + 0.07, paint)
-  for (const side of [-1, 1])
-    wall(side * 4.74 - 0.045, side * 4.74 + 0.045, 3.18, 16.07)
-  wall(-4.79, 4.79, 15.97, 16.07)
+  wall(-5.345, -5.255, 3.18, 16.07)
+  wall(4.695, 4.785, 3.18, 16.07)
+  wall(-5.35, 4.79, 15.97, 16.07)
   wall(0.18, 4.76, 0.1, 0.19)
   wall(0.17, 0.25, 0.12, 3.22)
   wall(4.65, 4.74, 0.1, 3.24)
-  wall(-4.78, -2.57, 3.2, 3.29)
+  wall(-5.35, -2.57, 3.2, 3.29)
   solid(2.45, 0.04, 4.7, 0.22)
-  solid(-3.34, 3.15, 3.06, 0.16)
+  solid(-3.62, 3.15, 3.62, 0.16)
   solid(-0.24, 3.15, 0.78, 0.16)
   solid(-0.332, 3.829, 0.142, 1.297)
   solid(-1.94, 1.06, 0.11, 3.92)
@@ -290,7 +292,7 @@ export function buildHome({
   function contains(x, z) {
     const d = -z
     return (
-      (x > -4.83 && x < 4.8 && d > 3.105 && d < 16.08) ||
+      (x > -5.39 && x < 4.8 && d > 3.105 && d < 16.08) ||
       (x > 0.1 && x < 4.79 && d > 0.1 && d < 3.3)
     )
   }
@@ -353,8 +355,8 @@ export function buildHome({
   windowAt(4.666, 10.72, 1.52, 1.21, 1.07, true)
   for (let x of [0.91, 2.61, 4.24])
     for (let d of [1.41, 3.57, 5.78, 7.8, 9.71, 11.6, 13.36, 15.33]) down(x, d)
-  lit(2.22, 2.81, 2.31, 8.8, 5.6)
-  lit(2.37, 7.58, 2.34, 9, 5.3)
+  lit(2.22, 2.81, 2.31, 5.7, 5.6)
+  lit(2.37, 7.58, 2.34, 6.3, 5.3)
   lit(2.66, 11.49, 2.34, 9, 5.2)
   lit(2.74, 14.63, 2.34, 7.8, 4.8)
   solid(0.77, 3.11, 1.01, 3.11)
@@ -385,8 +387,24 @@ export function buildHome({
       -0.35,
       0.102,
     )
-  b(0.51, 3.51, 1.104, 0.32, 0.83, 0.094, 0x283e51, 0.08, 0.04)
-  b(0.32, 3.49, 0.86, 0.068, 0.801, 0.54, 0x283e51)
+  // The dark jacket slung over the sofa rolls over both faces of the back.
+  const throwMesh = new T.PlaneGeometry(1, 1, 32, 48)
+  const positions = throwMesh.attributes.position
+  for (let i = 0; i < positions.count; i++) {
+    const t = positions.getX(i),
+      s = positions.getY(i)
+    const ridge =
+      0.021 * Math.sin(24 * t + s * 6) + 0.009 * Math.cos(39 * t - s * 9)
+    const x = 0.492 + 0.224 * Math.tanh(s * 5) + ridge
+    const y =
+      1.166 -
+      0.48 * Math.pow(Math.abs(s) * 2, 2.5) +
+      ridge +
+      0.023 * Math.sin(9 * t)
+    positions.setXYZ(i, x, y, t * 0.787 + 0.04 * Math.cos(s * 9 + 4 * t))
+  }
+  throwMesh.computeVertexNormals()
+  put(throwMesh, mat(0x233952, null, { side: T.DoubleSide }), 0, top, -3.49)
   // Decorated fir by the guard, with a low wooden stool.
   const fir = mat(0x09221a),
     needles = mat(0x1a4437)
@@ -480,6 +498,30 @@ export function buildHome({
     }
     part(0, 0, 0.477, 0.541, 0.505, 0.125, colour, 0.06)
     part(0, 0.225, 0.842, 0.506, 0.11, 0.707, colour, 0.055)
+    for (let row of [0, 1, 2])
+      for (let i of [-1, 0, 1])
+        part(
+          i * 0.121,
+          0.284,
+          0.659 + row * 0.168,
+          0.017,
+          0.012,
+          0.018,
+          brass,
+          0.005,
+        )
+    for (let j = 0; j < 18; j++)
+      for (let s of [-1, 1])
+        part(
+          0.223 * s,
+          0.275,
+          0.57 + j * 0.031,
+          0.009,
+          0.013,
+          0.01,
+          brass,
+          0.004,
+        )
     part(0, 0.225, 1.18, 0.354, 0.133, 0.113, colour, 0.05)
     shade(x, d, 0.84, 0.76)
   }
@@ -498,6 +540,23 @@ export function buildHome({
     disc(x, d, h, 0.116, 0.023, white, 0.153)
     disc(x, d, h + 0.021, 0.126, 0.005, cream)
     b(x + 0.203, d, h + 0.012, 0.018, 0.218, 0.016, chrome)
+    put(
+      new T.TorusGeometry(0.138, 0.0023, 6, 48),
+      brass,
+      x,
+      top + h + 0.026,
+      -d,
+      pi / 2,
+    )
+    disc(x - 0.146, d + 0.136, h, 0.035, 0.145, rail, 0.043)
+    disc(
+      x - 0.146,
+      d + 0.136,
+      h + 0.008,
+      0.033,
+      0.061,
+      mat(0xaca7a0, null, { transparent: true, opacity: 0.29 }),
+    )
   }
   for (let j of [-1, 1]) {
     chair(tx, td + j * 1.22, j === 1 ? 0 : pi)
@@ -747,12 +806,6 @@ export function buildHome({
       0.105,
     )
   }
-  wall(-4.78, -4.46, 6.78, 6.89)
-  wall(-3.42, -2.58, 6.78, 6.89)
-  door(-3.94, 6.84, pi, -1)
-  wall(-4.78, -2.12, 8.19, 8.31)
-  wall(-0.94, 0.44, 8.19, 8.31)
-  wall(0.32, 0.44, 8.29, 15.99)
   // Outlets, paper roll and a hanging towel along the kitchen work surface.
   for (let d of [11.54, 13.67]) {
     b(0.457, d, 1.148, 0.031, 0.102, 0.167, white)
@@ -765,354 +818,64 @@ export function buildHome({
   b(1.861, 12.695, 0.633, 0.061, 0.327, 0.384, 0x424e5d, 0, 0.026)
   for (let i = 0; i < 3; i++)
     b(1.893, 12.695, 0.482 + i * 0.018, 0.007, 0.317, 0.011, cream)
-  wall(-2.19, -2.08, 8.25, 8.935)
-  wall(-2.19, -2.08, 9.975, 12.14)
-  door(-2.135, 9.455, pi / 2, -1)
-  wall(-0.967, -0.858, 8.25, 9.348)
-  wall(-0.967, -0.858, 10.388, 12.14)
-  door(-0.912, 9.868, -pi / 2, 1)
-  wall(-4.76, -2.05, 12.1, 12.21)
-  wall(-1.01, 0.34, 12.1, 12.21)
-  door(-1.53, 12.155, 0, -1)
-  wall(-3.02, -2.92, 12.16, 12.69)
-  wall(-3.02, -2.92, 13.73, 15.99)
-  door(-2.97, 13.21, pi / 2, 1)
   // Small framed print, thermostats, switches and the upright vacuum at the hall entrance.
   b(-0.359, 8.139, 1.553, 0.272, 0.04, 0.354, walnut)
   b(-0.359, 8.116, 1.553, 0.24, 0.014, 0.319, white)
   b(-0.359, 8.105, 1.553, 0.192, 0.012, 0.247, mat(0x8093af, carving))
-  for (let x of [-0.641, -2.348, -3.083]) {
+  for (let x of [-0.641, -2.348]) {
     b(x, 8.169, 1.19, 0.087, 0.023, 0.122, white)
     b(x, 8.151, 1.19, 0.044, 0.017, 0.069, cream)
   }
   disc(-0.84, 7.45, H - 0.052, 0.086, 0.044, cream)
   disc(-0.84, 7.45, H - 0.056, 0.062, 0.018, white)
-  const lime = 0x9eae33
-  b(-1.926, 8.785, 0.069, 0.247, 0.33, 0.108, dark, 0, 0.037)
-  b(-1.926, 8.633, 0.069, 0.213, 0.034, 0.044, lime)
-  disc(-1.926, 8.83, 0.115, 0.084, 0.308, dark)
-  disc(-1.926, 8.83, 0.422, 0.091, 0.245, silver)
-  disc(-1.926, 8.83, 0.668, 0.089, 0.038, lime)
-  line(-1.931, 8.849, 0.639, -1.931, 8.962, 1.131, 0.026, ink)
-  line(-1.931, 8.962, 1.131, -1.931, 8.83, 1.116, 0.033, lime)
-  solid(-1.936, 8.789, 0.211, 0.359, 0.109)
-  // Hallway linen cupboards, hardware and exercise bar
-  for (let i = 0; i < 2; i++) {
-    b(-4.608, 7.17 + i * 0.535, 1.1, 0.138, 0.519, 2.2, white)
-    b(-4.529, 7.17 + i * 0.535, 1.1, 0.025, 0.398, 1.993, paint)
-    orb(-4.489, 7.38 + i * 0.122, 1, 0.032, 0.04, 0.04, chrome)
-  }
-  line(-2.11, 8.24, 2.053, -0.95, 8.24, 2.053, 0.029, ink)
-  for (let x of [-4.04, -1.68]) down(x, 7.47)
-  for (let d of [9.46, 11.56]) down(-1.513, d)
-  lit(-1.65, 7.45, 2.19, 6.2, 3.4)
-  lit(-1.5, 10.58, 2.17, 5.8, 3.7)
-  for (let d of [4.41, 5.96]) down(-3.65, d)
-  for (let d of [9.13, 11.21]) down(-3.44, d)
-  for (let x of [-3.81, -2.067, -0.44]) for (let d of [13.06, 15.28]) down(x, d)
-  lit(-3.64, 5.03, 2.18, 6.6, 3.17)
-  lit(-3.55, 10.45, 2.18, 6.8, 3.33)
-  lit(-1.27, 14.13, 2.15, 8.7, 4.3)
-  function bed(x, d, width, duvet, dir = 1) {
-    b(x, d, 0.238, width, 2.08, 0.375, dir === 1 ? cream : dark, 0, 0.054)
-    b(
-      x,
-      d + dir * 0.992,
-      0.648,
-      width,
-      0.128,
-      1.06,
-      dir === 1 ? linen : ink,
-      0,
-      0.042,
-    )
-    b(x, d, 0.472, width, 1.964, 0.227, linen, 0, 0.105)
-    // A continuous quilt with soft, uneven folds falling over the mattress.
-    const cover = new T.PlaneGeometry(width + 0.49, 1.93, 56, 68)
-    const points = cover.attributes.position
-    for (let i = 0; i < points.count; i++) {
-      const u = points.getX(i),
-        v = points.getY(i)
-      const edge = Math.max(0, Math.abs(u) - width * 0.5 + 0.049)
-      const foot = Math.max(0, -v - 0.754)
-      const folds =
-        0.009 * Math.sin(29 * u + 3 * Math.sin(v * 5)) +
-        0.013 * Math.cos(14 * v + 5 * u) +
-        0.006 * Math.sin(26 * v - 9 * u)
-      const side = Math.sign(u) * (edge - 0.097 * Math.tanh(10 * edge))
-      points.setXYZ(
-        i,
-        u - side,
-        0.699 + folds - Math.hypot(edge, foot) * 0.94,
-        -dir * (v + 0.68 * foot),
-      )
-    }
-    cover.computeVertexNormals()
-    const fabric = duvet.clone()
-    fabric.side = T.DoubleSide
-    put(cover, fabric, x, top, -d + 0.158 * dir)
-    b(x, d + 0.471 * dir, 0.694, width + 0.024, 0.261, 0.111, duvet, 0, 0.05)
-    for (let i of [-1, 1])
-      b(
-        x + i * width * 0.224,
-        d + dir * 0.746,
-        0.674,
-        width * 0.46,
-        0.397,
-        0.231,
-        i === 1 ? linen : rosy,
-        0.08 * i,
-        0.111,
-      )
-    solid(x, d, width, 2.01)
-    shade(x, d, width * 1.62, 3.3)
-  }
-  function monitor(x, d, h, w, a = 0) {
-    const add = (u, y, W, t, c, offset = 0.032) =>
-      b(
-        x + u * Math.cos(a) + offset * Math.sin(a),
-        d + u * Math.sin(a) - offset * Math.cos(a),
-        y,
-        W,
-        0.011,
-        t,
-        c,
-        a,
-      )
-    b(x, d, h, w, 0.057, w * 0.59, ink, a, 0.022)
-    add(0, h, w - 0.044, w * 0.54, 0x17263b)
-    for (let j = 0; j < 13; j++) {
-      const len = w * (0.13 + rand() * 0.45)
-      add(
-        -w * 0.34 + len * 0.5,
-        h + w * (0.22 - 0.034 * j),
-        len,
-        0.008,
-        [0x77a19f, 0x647e9b, 0xc08a6a][j % 3],
-        0.042,
-      )
-    }
-    b(x, d, h - 0.201, 0.047, 0.048, 0.373, ink)
-    b(x, d, h - 0.33, 0.28, 0.176, 0.022, ink, a)
-  }
-  function desk(x, d, a) {
-    b(x, d, 0.738, 1.01, 0.495, 0.078, white, a, 0.014)
-    for (let i of [-1, 1])
-      b(
-        x + i * 0.431 * Math.cos(a),
-        d + i * 0.431 * Math.sin(a),
-        0.368,
-        0.067,
-        0.449,
-        0.736,
-        white,
-        a,
-      )
-    monitor(x, d, 1.105, 0.643, a)
-    b(
-      x + 0.135 * Math.sin(a),
-      d - 0.135 * Math.cos(a),
-      0.792,
-      0.45,
-      0.135,
-      0.022,
-      ink,
-      a,
-    )
-    solid(x, d, a ? 0.48 : 1, a ? 1 : 0.48)
-  }
-  function bookshelf(x, d, w) {
-    b(x, d, 1.01, w, 0.314, 2.02, walnut)
-    for (let j = 0; j < 6; j++) {
-      b(x, d - 0.173, 0.308 + j * 0.293, w, 0.065, 0.25, 0x352d2d)
-      for (let i = 0; i < 10; i++) {
-        const h = 0.145 + 0.09 * rand()
-        b(
-          x + (i - 4.5) * w * 0.088,
-          d - 0.218,
-          0.183 + j * 0.293 + h / 2,
-          w * 0.081,
-          0.104,
-          h,
-          [0x7a2c27, 0x404e6d, 0xb99c65, cream, 0x496655][
-            Math.floor(rand() * 5)
-          ],
-        )
-      }
-    }
-  }
-  // Two workstations, guitar, instrument keyboard and beds from the two smaller rooms.
-  bed(-3.149, 4.445, 0.962, linen, -1)
-  windowAt(-3.624, 3.321, 1.436, 1.07, 1.16)
-  desk(-4.439, 4.142, pi / 2)
-  b(-4.51, 5.52, 1.036, 0.221, 1.19, 2.072, white)
-  b(-4.387, 5.52, 1.16, 1.068, 0.033, 1.68, mat(white, closet), pi / 2)
-  b(-3.178, 6.682, 1.5, 0.718, 0.031, 0.345, 0x223047)
-  bed(-4.126, 10.86, 1.013, silk, 1)
-  b(-3.46, 10.658, 0.022, 1.864, 2.405, 0.018, carpet)
-  desk(-2.882, 11.785, 0)
-  bookshelf(-3.49, 12.016, 0.41)
-  // Desk chairs, keyboards, casters, mice and cables
-  function taskChair(x, d, a) {
-    const part = (u, f, h, w, l, t, c, r = 0) =>
-      b(
-        x + u * Math.cos(a) - f * Math.sin(a),
-        d + u * Math.sin(a) + f * Math.cos(a),
-        h,
-        w,
-        l,
-        t,
-        c,
-        a,
-        r,
-      )
-    disc(x, d, 0.058, 0.037, 0.388, chrome)
-    part(0, 0, 0.453, 0.456, 0.424, 0.097, dark, 0.046)
-    part(0, -0.201, 0.687, 0.051, 0.036, 0.45, ink)
-    part(0, -0.203, 0.856, 0.448, 0.087, 0.49, dark, 0.042)
-    for (let i = 0; i < 5; i++) {
-      const f = (i * 2 * pi) / 5,
-        u = x + 0.223 * Math.sin(f),
-        z = d + 0.223 * Math.cos(f)
-      line(x, d, 0.146, u, z, 0.07, 0.018, dark)
-      orb(u, z, 0.052, 0.04, 0.033, 0.04, ink)
-    }
-    for (let i of [-1, 1]) {
-      part(i * 0.217, -0.035, 0.54, 0.025, 0.029, 0.207, ink)
-      part(i * 0.217, -0.035, 0.641, 0.043, 0.245, 0.037, dark, 0.017)
-    }
-    shade(x, d, 0.92, 0.896)
-    solid(x, d, 0.427, 0.42, 0.085)
-  }
-  taskChair(-2.922, 11.202, 0.19)
-  taskChair(-3.87, 4.048, -pi / 2)
-  for (const [x, d, a] of [
-    [-2.882, 11.785, 0],
-    [-4.439, 4.142, pi / 2],
-  ]) {
-    const obj = (u, f, h, w, l, t, m) =>
-      b(
-        x + u * Math.cos(a) - f * Math.sin(a),
-        d + u * Math.sin(a) + f * Math.cos(a),
-        h,
-        w,
-        l,
-        t,
-        m,
-        a,
-      )
-    obj(0.309, -0.137, 0.8, 0.062, 0.101, 0.041, dark)
-    for (let i = -6; i <= 6; i++)
-      for (let j = 0; j < 4; j++)
-        obj(i * 0.032, -0.183 + j * 0.032, 0.806, 0.027, 0.026, 0.008, 0x353538)
-  }
-  b(-4.082, 9.41, 0.757, 1.164, 0.342, 0.122, ink)
-  for (let i = 0; i < 36; i++) {
-    b(-4.604 + i * 0.03, 9.412, 0.834, 0.028, 0.216, 0.047, white)
-    if (i % 7 !== 2 && i % 7 !== 6)
-      b(-4.59 + i * 0.03, 9.469, 0.869, 0.017, 0.117, 0.035, ink)
-  }
-  for (let s of [-1, 1])
-    b(-4.08 + s * 0.47, 9.413, 0.374, 0.056, 0.255, 0.744, ink)
-  solid(-4.08, 9.42, 1.12, 0.34)
-  for (const [y, r] of [
-    [0.22, 0.178],
-    [0.445, 0.144],
-  ])
-    orb(-4.427, 8.551, y, r, 0.068, r, 0xa26729)
-  orb(-4.427, 8.477, 0.377, 0.06, 0.008, 0.06, ink)
-  for (let i = 0; i < 6; i++)
-    line(
-      -4.443 + i * 0.006,
-      8.462,
-      0.161,
-      -4.443 + i * 0.006,
-      8.512,
-      1.09,
-      0.0013,
-      chrome,
-    )
-  b(-4.427, 8.55, 0.759, 0.053, 0.048, 0.688, walnut)
-  b(-4.427, 8.55, 1.108, 0.089, 0.041, 0.157, walnut)
-  for (let j = 0; j < 12; j++)
-    b(-4.427, 8.523, 0.568 + j * 0.036, 0.057, 0.006, 0.005, chrome)
-  line(-4.33, 8.362, 0.45, -4.33, 8.362, 1.82, 0.018, chrome)
-  // Pink bedroom, padded headboard, side tables, ottoman, rug and wardrobe
-  windowAt(-1.99, 15.775, 1.31, 1.195, 0.957, false, true)
-  b(-1.24, 14.33, 0.021, 2.76, 3.208, 0.034, carpet)
-  bed(-0.67, 14.61, 1.43, rosy, 1)
-  for (let j = 0; j < 9; j++)
-    b(-1.318 + j * 0.161, 15.57, 0.895, 0.152, 0.139, 0.81, linen, 0, 0.054)
-  b(-2.42, 14.918, 0.414, 0.588, 0.817, 0.8, white, 0, 0.034)
-  b(-2.42, 14.918, 0.838, 0.628, 0.841, 0.049, quartz)
-  pitcher(-2.43, 14.81, 0.87, 0xc38371)
-  mug(-2.43, 15.188, 0.87, white)
-  b(-0.613, 13.14, 0.292, 1.128, 0.47, 0.499, cream, 0, 0.089)
-  solid(-0.61, 13.14, 1.12, 0.452)
-
-  b(-0.19, 12.417, 1.205, 0.91, 0.314, 2.383, white)
-  b(-0.19, 12.612, 1.301, 0.823, 0.084, 1.874, mat(white, closet))
-  b(-0.19, 12.694, 2.137, 0.887, 0.121, 0.048, cream)
-  for (let i of [-1, 1])
-    b(-0.19 + i * 0.437, 12.664, 1.122, 0.057, 0.124, 2.242, white)
-  for (let i = 0; i < 3; i++) {
-    b(
-      -0.19,
-      12.673,
-      0.071 + i * 0.091,
-      0.822,
-      0.158,
-      0.082,
-      i === 2 ? dark : cream,
-    )
-    b(-0.19, 12.757, 0.071 + i * 0.091, 0.15, 0.019, 0.018, chrome)
-  }
-  // Drawers, lampshade and book on the bedside cabinet.
-  for (let i = 0; i < 3; i++) {
-    b(-2.42, 14.499, 0.141 + i * 0.252, 0.529, 0.044, 0.221, cream)
-    b(-2.42, 14.467, 0.181 + i * 0.252, 0.143, 0.031, 0.019, brass)
-  }
-  disc(-2.438, 15.051, 0.822, 0.108, 0.021, brass)
-  disc(-2.438, 15.051, 0.839, 0.018, 0.298, brass)
-  disc(-2.438, 15.051, 1.095, 0.154, 0.218, linen, 0.109)
-  b(-2.45, 14.68, 0.834, 0.213, 0.161, 0.035, 0x654b49, 0.11)
-
-  // Bathrooms: full-height marble, framed sliding shower panels, vanity and mirror.
-  function bath(x, width, d1, d2) {
-    const span = d2 - d1
-    b(x, (d1 + d2) / 2, 0.02, width, span, 0.034, quartz)
-    b(x, d2 - 0.032, H / 2, width, 0.054, H, quartz)
-    b(x, d2 - 0.45, 0.21, width - 0.08, 0.824, 0.39, white, 0, 0.034)
-    b(x, d2 - 0.42, 0.412, width - 0.24, 0.624, 0.036, 0xc6ccd1, 0, 0.015)
-    b(x, d2 - 0.873, 1.22, width, 0.026, 1.84, rail)
-    for (let u of [-0.46, 0, 0.46])
-      b(x + width * u, d2 - 0.877, 1.26, 0.033, 0.044, 1.856, chrome)
-    for (let y of [0.43, 2.16]) b(x, d2 - 0.866, y, width, 0.057, 0.058, chrome)
-    b(x, d2 - 0.907, 1.12, width * 0.77, 0.039, 0.028, chrome)
-    b(x - 0.154, d2 - 0.934, 0.925, 0.294, 0.053, 0.489, 0x408c9e, 0, 0.023)
-    line(x + 0.387, d2 - 0.117, 1.786, x + 0.387, d2 - 0.36, 2, 0.014, chrome)
-    disc(x + 0.387, d2 - 0.36, 1.964, 0.09, 0.042, chrome)
-    windowAt(x, d2 - 0.105, width * 0.66, 0.38, 1.964, false, true)
-    b(x, d1 + 0.263, 0.474, width - 0.074, 0.484, 0.874, white)
-    b(x, d1 + 0.274, 0.937, width - 0.058, 0.54, 0.055, quartz)
-    orb(x, d1 + 0.289, 0.962, 0.207, 0.148, 0.033, 0xbcc4c6)
-    disc(x, d1 + 0.099, 0.974, 0.018, 0.201, chrome)
-    b(x, d1 + 0.118, 1.171, 0.037, 0.187, 0.035, chrome)
-    b(x, d1 + 0.073, 1.639, width - 0.136, 0.046, 0.953, silver)
-    for (let j of [-1, 1])
-      pitcher(x + 0.327 * j, d1 + 0.224, 0.979, j > 0 ? white : 0x93b5b4)
-    b(x + 0.102, d2 - 1.167, 0.539, 0.411, 0.19, 0.621, white, 0, 0.049)
-    orb(x + 0.102, d2 - 1.453, 0.272, 0.19, 0.256, 0.255, white)
-    orb(x + 0.102, d2 - 1.453, 0.479, 0.214, 0.297, 0.044, cream)
-    solid(x, d1 + 0.26, width, 0.488)
-    solid(x, d2 - 0.441, width, 0.865)
-    solid(x + 0.102, d2 - 1.437, 0.408, 0.42, 0.117)
-    b(x, (d1 + d2) / 2, 0.048, 0.642, 0.776, 0.022, 0x40474c)
-    down(x, (d1 + d2) / 2)
-    lit(x, (d1 + d2) / 2, 2.24, 4.4, 2.78)
-  }
-  bath(-0.287, 1.124, 8.367, 12.06)
-  bath(-3.859, 1.596, 12.223, 15.93)
+  const mirrors = buildWing({
+    scene,
+    b,
+    orb,
+    disc,
+    put,
+    line,
+    solid,
+    shade,
+    wall,
+    door,
+    down,
+    lit,
+    bake,
+    v,
+    mat,
+    rand,
+    top,
+    H,
+    paint,
+    white,
+    cream,
+    walnut,
+    brass,
+    chrome,
+    ink,
+    dark,
+    quartz,
+    rail,
+    silver,
+    linen,
+    glass,
+    carpet,
+    runner,
+    closet,
+    quilt,
+    glow,
+    fabrics,
+  })
   bake(scene)
-  return { tick, ground, contains, entrance, chrome, slider, steel: silver }
+  return {
+    tick,
+    ground,
+    contains,
+    entrance,
+    chrome,
+    slider,
+    steel: silver,
+    mirrors,
+  }
 }

@@ -62,20 +62,32 @@ test('walk continuously from driveway to all upstairs rooms and back', () => {
     [2.71, 10.24],
     [1.17, 10.24],
     [1.17, 7.53],
-    [-3.92, 7.53],
-    [-3.92, 5.82],
-    [-3.92, 7.53],
-    [-1.51, 7.53],
-    [-1.51, 9.52],
-    [-2.846, 9.52],
-    [-1.51, 9.52],
-    [-1.51, 9.91],
-    [-0.31, 9.91],
-    [-1.51, 9.91],
-    [-1.51, 13.217],
-    [-3.625, 13.217],
-    [-1.51, 13.217],
-    [-1.51, 7.53],
+    // Walk from the keyboard room across the hall to the tan bed.
+    [-3.29, 7.53],
+    [-3.29, 5.07],
+    [-3.29, 9.06],
+    [-3.69, 9.06],
+    [-3.69, 10.681],
+    [-3.69, 9.06],
+    [-3.29, 9.06],
+    [-3.29, 7.53],
+    // Pass the hall shower, then turn right into the walk-in and ensuite.
+    [-1.48, 7.53],
+    [-1.48, 9.82],
+    [-0.49, 9.82],
+    [-1.48, 9.82],
+    [-1.48, 12.32],
+    [-0.526, 12.32],
+    [-1.48, 12.32],
+    [-1.48, 13.556],
+    [-0.568, 13.556],
+    [-0.568, 14.358],
+    [-0.568, 13.556],
+    [-1.48, 13.556],
+    [-1.48, 13.218],
+    [-3.646, 13.218],
+    [-1.48, 13.218],
+    [-1.48, 7.53],
     [-1, 7.53],
     [-1, -3],
   ]
@@ -108,4 +120,20 @@ test('walk continuously from driveway to all upstairs rooms and back', () => {
   }
   assert.equal(crossings, 2)
   assert.equal(inside, false)
+})
+
+test('the bedroom doors face each other, with a solid wall beside the vacuum', () => {
+  const blocked = (x, d) =>
+    obstacles.some(
+      ([left, right, back, front]) =>
+        x > left && x < right && -d > back && -d < front,
+    )
+  for (const d of [6.835, 8.25]) {
+    for (const x of [-3.49, -3.29, -3.09]) assert.equal(blocked(x, d), false)
+    assert.equal(blocked(-4.125, d), true)
+  }
+  for (let d = 8.31; d < 11.4; d += 0.1) assert.ok(blocked(-2.11, d))
+  assert.ok(!blocked(-0.899, 9.81))
+  assert.ok(!blocked(-0.965, 12.338))
+  assert.ok(!blocked(-1.047, 13.554))
 })

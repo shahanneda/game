@@ -299,7 +299,7 @@ h2 {
     padding: 10px 13px;
   }
 }
-@media (max-width: 725px) {
+@media (max-width: 890px) {
   nav {
     top: 55px;
   }
@@ -433,11 +433,22 @@ header {
 #loading {
   z-index: 3;
 }
-@media (max-width: 725px) {
+@media (max-width: 890px) {
   #weather {
     right: 0;
   }
   #sky {
     margin-right: 0;
+  }
+}
+
+@media (max-width: 890px) {
+  nav button {
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 374px) {
+  nav button {
+    padding: 10px 8px;
   }
 }

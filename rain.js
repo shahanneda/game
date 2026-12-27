@@ -41,7 +41,7 @@ export function rainSystem(scene, road, drive, street, slope) {
  p.y+=streak;p.x-=streak*.1;
  opacity=.24*(1.-smoothstep(1.,17.,length(p)))*smoothstep(0.,.6,length(p));
  vec3 w=cameraPosition+p;
- if(w.y<5.7 && w.x>-4.95 && w.x<4.95 && w.z>-16.3 && (w.z<-3.0||(w.x>0.&&w.z<.02)||(w.x>-2.2&&w.z< -1.)))opacity=0.;
+ if(w.y<5.7 && w.x>-5.52 && w.x<4.95 && w.z>-16.3 && (w.z<-3.0||(w.x>0.&&w.z<.02)||(w.x>-2.2&&w.z< -1.)))opacity=0.;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(w,1.);
  }`,
       fragmentShader: `varying float opacity;void main(){gl_FragColor=vec4(.64,.78,.97,opacity);}`,
